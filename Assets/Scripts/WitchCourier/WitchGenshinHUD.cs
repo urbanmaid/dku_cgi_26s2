@@ -1,13 +1,17 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace WitchCourier
 {
     /// <summary>
-    /// Sleek Genshin Impact x Wuthering Waves stylized uGUI Canvas HUD
-    /// using the Art Design Document's Dieselpunk palette (#181B20 charcoal, #B08D57 antique brass,
-    /// #642E32 deep burgundy, #FFE1A8 warm gold, #6CE0FF arcane cyan).
-    /// Zero ugly default OnGUI boxes!
+    /// Commercial-grade Genshin Impact x Wuthering Waves glassmorphic uGUI Canvas HUD:
+    /// - Procedural high-DPI anti-aliased 9-sliced rounded glass cards, stadium pills, circular 360-radial medallions & golden diamonds
+    /// - Top-Center live scrolling exploration compass ribbon with sliding quest bearing diamond
+    /// - Live 3D screen-space floating objective diamond + altitude arrow (clamped smoothly to screen edge)
+    /// - Properly centered glowing segmented Arcane Stamina pill (auto-dims gently when full)
+    /// - Circular radial-cooldown action medallions ([Q] Gale, [Shift] Dash, [F] Broom) with active cyan glow halo
+    /// - Toggleable compact controls hint bar ([H]) for clean cinematic exploration
     /// </summary>
     public sealed class WitchGenshinHUD : MonoBehaviour
     {
@@ -15,33 +19,77 @@ namespace WitchCourier
         public DeliveryQuestManager QuestManager;
         public WitchAudioDirector AudioDirector;
 
+        // UI references
         private Text questTitleText;
-        private Text questSubText;
+        private Text questTargetText;
+        private Text questCountText;
+        private Image questProgressFill;
         private Text stateBadgeText;
+        private Image stateAccentDot;
         private Text speedText;
+        private Text altText;
         private Text bgmText;
+        private GameObject toastPanelGo;
         private Text toastText;
-        private Image toastBg;
+        private CanvasGroup staminaGroup;
         private Image staminaFill;
-        private Image staminaContainerBg;
-        private Text staminaLabel;
-        private Image galeCooldownMask;
-        private Text galeCdText;
-        private Image dashCooldownMask;
-        private Text glideActiveBadge;
+        private Text staminaPctText;
 
-        private static readonly Color ColCharcoal = new Color(0.09f, 0.105f, 0.135f, 0.80f);
-        private static readonly Color ColBrass = new Color(0.69f, 0.553f, 0.341f, 0.95f);
-        private static readonly Color ColGold = new Color(1.0f, 0.88f, 0.62f, 1.0f);
-        private static readonly Color ColArcane = new Color(0.42f, 0.88f, 1.0f, 1.0f);
-        private static readonly Color ColBurgundy = new Color(0.48f, 0.18f, 0.22f, 0.92f);
+        private Image galeRadialCd;
+        private Text galeCenterText;
+        private Image dashRadialCd;
+        private Text dashCenterText;
+        private Image broomRingGlow;
+        private Text broomCenterText;
+
+        // Compass & 3D screen-space waypoint
+        private Text[] compassLabels;
+        private float[] compassAngles;
+        private RectTransform compassQuestMarker;
+        private RectTransform screenWaypointRoot;
+        private Text screenWaypointDist;
+        private Image screenWaypointDiamond;
+
+        private GameObject controlsHintBar;
+        private bool showControlsHint = true;
+
+        // Procedural anti-aliased vector sprites (cached for zero per-frame allocations)
+        private Sprite sprGlassCard;
+        private Sprite sprPill;
+        private Sprite sprCircleGlass;
+        private Sprite sprCircleFill;
+        private Sprite sprCircleRing;
+        private Sprite sprDiamond;
+
+        // Refined midnight-glass x champagne-gold x arcane-cyan palette
+        private static readonly Color ColGlassBg = new Color(0.055f, 0.075f, 0.130f, 0.78f);
+        private static readonly Color ColGlassDeep = new Color(0.035f, 0.050f, 0.095f, 0.86f);
+        private static readonly Color ColChampagne = new Color(0.95f, 0.84f, 0.60f, 1.0f);
+        private static readonly Color ColGoldBright = new Color(1.00f, 0.88f, 0.54f, 1.0f);
+        private static readonly Color ColArcaneCyan = new Color(0.38f, 0.90f, 1.00f, 1.0f);
+        private static readonly Color ColSoftWhite = new Color(0.94f, 0.96f, 0.99f, 0.95f);
+        private static readonly Color ColMuted = new Color(0.72f, 0.77f, 0.86f, 0.85f);
+        private static readonly Color ColLowWarn = new Color(1.00f, 0.40f, 0.34f, 1.0f);
 
         private Font uiFont;
 
         private void Start()
         {
             uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            GenerateProceduralSprites();
             BuildCanvasHUD();
+        }
+
+        private void GenerateProceduralSprites()
+        {
+            sprGlassCard = CreateRoundedCardSprite(96, 96, 18, new Color(0.06f, 0.08f, 0.14f, 0.84f),
+                new Color(0.03f, 0.045f, 0.09f, 0.90f), new Color(0.92f, 0.78f, 0.50f, 0.48f), 2.0f);
+            sprPill = CreateRoundedCardSprite(96, 36, 17, Color.white, Color.white, new Color(1f, 1f, 1f, 0f), 0f);
+            sprCircleGlass = CreateCircleSprite(128, new Color(0.05f, 0.07f, 0.13f, 0.84f),
+                new Color(0.92f, 0.78f, 0.52f, 0.62f), 3.0f);
+            sprCircleFill = CreateCircleSprite(128, Color.white, Color.clear, 0f);
+            sprCircleRing = CreateCircleRingSprite(128, 5.5f);
+            sprDiamond = CreateDiamondSprite(64);
         }
 
         private void BuildCanvasHUD()
@@ -57,185 +105,539 @@ namespace WitchCourier
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            // 1. TOP-LEFT: Genshin Quest Tracker Panel
-            var qPanel = CreatePanel(canvasObj.transform, "QuestTracker", new Vector2(0, 1), new Vector2(0, 1),
-                new Vector2(36, -32), new Vector2(470, 128), ColCharcoal, ColBrass);
-            // Gold accent vertical stripe
-            var stripe = CreateRect(qPanel, "GoldStripe", new Vector2(0, 0.5f), new Vector2(0, 0.5f),
-                new Vector2(6, 0), new Vector2(6, 96)).gameObject.AddComponent<Image>();
-            stripe.color = ColGold;
+            // =========================================================================
+            // 0. LIVE 3D SCREEN-SPACE OBJECTIVE WAYPOINT DIAMOND (drawn underneath HUD panels)
+            // =========================================================================
+            screenWaypointRoot = CreateRect(canvasObj.transform, "ScreenWaypoint3D", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(96, 64));
+            var wpIconRt = CreateRect(screenWaypointRoot, "Diamond", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(28, 28));
+            screenWaypointDiamond = wpIconRt.gameObject.AddComponent<Image>();
+            screenWaypointDiamond.sprite = sprDiamond;
+            screenWaypointDiamond.color = ColGoldBright;
+            screenWaypointDist = CreateText(screenWaypointRoot, "Dist", "24m", 15, FontStyle.Bold, ColChampagne,
+                TextAnchor.MiddleCenter, new Vector2(0, -14), new Vector2(96, 22), new Vector2(0.5f, 0.5f));
+            screenWaypointRoot.gameObject.SetActive(false);
 
-            questTitleText = CreateText(qPanel, "QuestTitle", "✦ 아크로폴리스 야간 특급 마법 배달", 23, FontStyle.Bold, ColGold,
-                TextAnchor.UpperLeft, new Vector2(24, -18), new Vector2(430, 36), new Vector2(0, 1));
-            questSubText = CreateText(qPanel, "QuestSub", "우편물 0 / 6 수거 · 가장 가까운 표식 탐색 중", 18, FontStyle.Normal, Color.white,
-                TextAnchor.UpperLeft, new Vector2(24, -56), new Vector2(430, 62), new Vector2(0, 1));
+            // =========================================================================
+            // 1. TOP-CENTER: SLEEK EXPLORATION COMPASS RIBBON (WuWa / Genshin Style)
+            // =========================================================================
+            var compassPanel = CreateGlassPanel(canvasObj.transform, "CompassBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0, -18), new Vector2(520, 38));
+            compassPanel.pivot = new Vector2(0.5f, 1f);
+            compassPanel.gameObject.AddComponent<RectMask2D>();
 
-            // 2. TOP-RIGHT: Speedometer, Action State & Orchestra BGM Switcher
-            var rPanel = CreatePanel(canvasObj.transform, "StatusPanel", new Vector2(1, 1), new Vector2(1, 1),
-                new Vector2(-36, -32), new Vector2(360, 114), ColCharcoal, ColBrass);
-            stateBadgeText = CreateText(rPanel, "StateBadge", "IDLE · WITCH COURIER", 18, FontStyle.Bold, ColArcane,
-                TextAnchor.UpperRight, new Vector2(-20, -14), new Vector2(320, 28), new Vector2(1, 1));
-            speedText = CreateText(rPanel, "SpeedText", "0.0 km/h", 26, FontStyle.Bold, ColGold,
-                TextAnchor.MiddleRight, new Vector2(-20, -44), new Vector2(320, 34), new Vector2(1, 1));
-            bgmText = CreateText(rPanel, "BgmText", "♪ [M] Swan Lake Magic Waltz", 15, FontStyle.Normal, new Color(0.84f, 0.80f, 0.72f),
-                TextAnchor.LowerRight, new Vector2(-20, -82), new Vector2(320, 24), new Vector2(1, 1));
+            // Center hairline tick
+            var centerTick = CreateRect(compassPanel, "CenterTick", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -2), new Vector2(2, 10)).gameObject.AddComponent<Image>();
+            centerTick.color = ColGoldBright;
 
-            // 3. TOP-CENTER: Cinematic Notification Banner (Toast)
-            var tPanel = CreatePanel(canvasObj.transform, "ToastBanner", new Vector2(0.5f, 1), new Vector2(0.5f, 1),
-                new Vector2(0, -34), new Vector2(680, 56), new Color(0.11f, 0.08f, 0.10f, 0.86f), ColGold);
-            toastBg = tPanel.GetComponent<Image>();
-            toastText = CreateText(tPanel, "ToastText", "", 20, FontStyle.Bold, ColGold,
-                TextAnchor.MiddleCenter, Vector2.zero, new Vector2(650, 48), new Vector2(0.5f, 0.5f));
+            string[] dirs = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+            compassLabels = new Text[dirs.Length];
+            compassAngles = new float[dirs.Length];
+            for (int i = 0; i < dirs.Length; i++)
+            {
+                compassAngles[i] = i * 45f;
+                bool cardinal = (i % 2 == 0);
+                compassLabels[i] = CreateText(compassPanel, $"Dir_{dirs[i]}", dirs[i], cardinal ? 16 : 13,
+                    cardinal ? FontStyle.Bold : FontStyle.Normal,
+                    dirs[i] == "N" ? ColGoldBright : (cardinal ? ColSoftWhite : ColMuted),
+                    TextAnchor.MiddleCenter, new Vector2(0, -2), new Vector2(36, 26), new Vector2(0.5f, 0.5f));
+            }
+            compassQuestMarker = CreateRect(compassPanel, "CompassQuestDiamond", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(18, 18));
+            var cqmImg = compassQuestMarker.gameObject.AddComponent<Image>();
+            cqmImg.sprite = sprDiamond;
+            cqmImg.color = ColArcaneCyan;
 
-            // 4. BOTTOM-CENTER: Sleek Genshin-style Stamina Bar & Action Hint Strip
-            var stamRoot = CreatePanel(canvasObj.transform, "StaminaPanel", new Vector2(0.5f, 0), new Vector2(0.5f, 0),
-                new Vector2(0, 44), new Vector2(420, 38), ColCharcoal, ColBrass);
-            staminaContainerBg = stamRoot.GetComponent<Image>();
-            var fillBg = CreateRect(stamRoot, "FillTrack", new Vector2(0, 0.5f), new Vector2(0, 0.5f),
-                new Vector2(12, 0), new Vector2(396, 14)).gameObject.AddComponent<Image>();
-            fillBg.color = new Color(0.18f, 0.20f, 0.24f, 0.9f);
+            // =========================================================================
+            // 2. TOP-LEFT: SLEEK GLASSMORPHIC QUEST TRACKER WITH PROGRESS BAR
+            // =========================================================================
+            var qPanel = CreateGlassPanel(canvasObj.transform, "QuestTracker", new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(28, -22), new Vector2(400, 118));
+            qPanel.pivot = new Vector2(0f, 1f);
 
-            var fillRect = CreateRect(fillBg.transform, "StaminaFill", new Vector2(0, 0.5f), new Vector2(0, 0.5f),
-                new Vector2(0, 0), new Vector2(396, 14));
-            fillRect.pivot = new Vector2(0f, 0.5f);
-            staminaFill = fillRect.gameObject.AddComponent<Image>();
-            staminaFill.color = ColArcane;
+            // Vertical champagne-gold luminous accent bar
+            var accentRt = CreateRect(qPanel, "AccentBar", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14, 0), new Vector2(4, 82));
+            var accentImg = accentRt.gameObject.AddComponent<Image>();
+            accentImg.sprite = sprPill;
+            accentImg.type = Image.Type.Sliced;
+            accentImg.color = ColGoldBright;
 
-            staminaLabel = CreateText(stamRoot, "StaminaLabel", "ARCANE STAMINA", 13, FontStyle.Bold, ColGold,
-                TextAnchor.MiddleCenter, new Vector2(0, 26), new Vector2(300, 22), new Vector2(0.5f, 0.5f));
+            // Small golden diamond quest icon
+            var qIconRt = CreateRect(qPanel, "QuestIcon", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(34, -24), new Vector2(18, 18));
+            var qIconImg = qIconRt.gameObject.AddComponent<Image>();
+            qIconImg.sprite = sprDiamond;
+            qIconImg.color = ColGoldBright;
 
-            // Controls hint bar right below stamina
-            CreateText(canvasObj.transform, "ControlsHint",
-                "[WASD] 이동   [F] 빗자루 탑승/자유비행 (Space 상승·Ctrl 하강)   [Space] 점프/활강   [Shift/우클릭] 대시   [Q] 상승기류   [C] 슬라이드   [M] BGM   [Tab] 커서",
-                14, FontStyle.Normal, new Color(0.92f, 0.89f, 0.82f, 0.88f),
-                TextAnchor.MiddleCenter, new Vector2(0, 14), new Vector2(1420, 24), new Vector2(0.5f, 0f));
+            questTitleText = CreateText(qPanel, "QuestTitle", "아크로폴리스 야간 특급 배달", 19, FontStyle.Bold, ColChampagne,
+                TextAnchor.MiddleLeft, new Vector2(48, -14), new Vector2(260, 26), new Vector2(0f, 1f));
+            questCountText = CreateText(qPanel, "QuestCount", "0 / 10", 17, FontStyle.Bold, ColArcaneCyan,
+                TextAnchor.MiddleRight, new Vector2(-18, -14), new Vector2(88, 26), new Vector2(1f, 1f));
 
-            // 5. BOTTOM-RIGHT: Wuthering Waves / Genshin Skill Badges ([F] Broom Fly, [Shift] Dash, [Q] Arcane Gale)
-            var skillRow = CreateRect(canvasObj.transform, "SkillBadges", new Vector2(1, 0), new Vector2(1, 0),
-                new Vector2(-42, 62), new Vector2(340, 108));
+            // Mini sleek progress bar track + fill
+            var progTrackRt = CreateRect(qPanel, "ProgressTrack", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28, -48), new Vector2(354, 6));
+            progTrackRt.pivot = new Vector2(0f, 0.5f);
+            var progTrackImg = progTrackRt.gameObject.AddComponent<Image>();
+            progTrackImg.sprite = sprPill;
+            progTrackImg.type = Image.Type.Sliced;
+            progTrackImg.color = new Color(1f, 1f, 1f, 0.14f);
+
+            var progFillRt = CreateRect(progTrackRt, "ProgressFill", new Vector2(0f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
+            questProgressFill = progFillRt.gameObject.AddComponent<Image>();
+            questProgressFill.sprite = sprPill;
+            questProgressFill.type = Image.Type.Filled;
+            questProgressFill.fillMethod = Image.FillMethod.Horizontal;
+            questProgressFill.fillAmount = 0f;
+            questProgressFill.color = ColGoldBright;
+
+            questTargetText = CreateText(qPanel, "QuestTarget", "다음 목표 탐색 중...", 16, FontStyle.Normal, ColSoftWhite,
+                TextAnchor.UpperLeft, new Vector2(28, -58), new Vector2(356, 48), new Vector2(0f, 1f));
+
+            // =========================================================================
+            // 3. TOP-RIGHT: COMPACT TELEMETRY GLASS PILL (MODE · SPEED · ALT · BGM)
+            // =========================================================================
+            var rPanel = CreateGlassPanel(canvasObj.transform, "TelemetryPanel", new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-28, -22), new Vector2(310, 102));
+            rPanel.pivot = new Vector2(1f, 1f);
+
+            var dotRt = CreateRect(rPanel, "StateDot", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20, -23), new Vector2(10, 10));
+            stateAccentDot = dotRt.gameObject.AddComponent<Image>();
+            stateAccentDot.sprite = sprCircleFill;
+            stateAccentDot.color = ColArcaneCyan;
+
+            stateBadgeText = CreateText(rPanel, "StateBadge", "EXPLORING", 15, FontStyle.Bold, ColArcaneCyan,
+                TextAnchor.MiddleLeft, new Vector2(36, -13), new Vector2(180, 22), new Vector2(0f, 1f));
+            altText = CreateText(rPanel, "AltText", "ALT +0.0m", 14, FontStyle.Bold, ColMuted,
+                TextAnchor.MiddleRight, new Vector2(-18, -13), new Vector2(110, 22), new Vector2(1f, 1f));
+
+            speedText = CreateText(rPanel, "SpeedText", "0.0 km/h", 26, FontStyle.Bold, ColSoftWhite,
+                TextAnchor.MiddleRight, new Vector2(-18, -38), new Vector2(270, 32), new Vector2(1f, 1f));
+
+            bgmText = CreateText(rPanel, "BgmText", "♪ [M] Swan Lake Waltz", 13, FontStyle.Normal, ColChampagne,
+                TextAnchor.MiddleRight, new Vector2(-18, -74), new Vector2(274, 20), new Vector2(1f, 1f));
+
+            // =========================================================================
+            // 4. TOP-CENTER TOAST NOTIFICATION (below compass)
+            // =========================================================================
+            var tPanel = CreateGlassPanel(canvasObj.transform, "ToastBanner", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0, -68), new Vector2(560, 46));
+            tPanel.pivot = new Vector2(0.5f, 1f);
+            toastPanelGo = tPanel.gameObject;
+            toastText = CreateText(tPanel, "ToastText", "", 18, FontStyle.Bold, ColGoldBright,
+                TextAnchor.MiddleCenter, Vector2.zero, new Vector2(530, 40), new Vector2(0.5f, 0.5f));
+            toastPanelGo.SetActive(false);
+
+            // =========================================================================
+            // 5. BOTTOM-CENTER: PROPERLY CENTERED SLEEK ARCANE STAMINA PILL (ZERO OVERFLOW!)
+            // =========================================================================
+            var stamRoot = CreateRect(canvasObj.transform, "StaminaRoot", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0, 52), new Vector2(360, 40));
+            stamRoot.pivot = new Vector2(0.5f, 0f);
+            staminaGroup = stamRoot.gameObject.AddComponent<CanvasGroup>();
+
+            CreateText(stamRoot, "StaminaTitle", "ARCANE STAMINA", 11, FontStyle.Bold, ColChampagne,
+                TextAnchor.MiddleLeft, new Vector2(8, 22), new Vector2(160, 16), new Vector2(0f, 0f));
+            staminaPctText = CreateText(stamRoot, "StaminaPct", "100%", 11, FontStyle.Bold, ColArcaneCyan,
+                TextAnchor.MiddleRight, new Vector2(-8, 22), new Vector2(80, 16), new Vector2(1f, 0f));
+
+            // Sleek centered dark pill track
+            var trackRt = CreateRect(stamRoot, "StaminaTrack", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0, 4), new Vector2(356, 12));
+            trackRt.pivot = new Vector2(0.5f, 0f);
+            var trackImg = trackRt.gameObject.AddComponent<Image>();
+            trackImg.sprite = sprPill;
+            trackImg.type = Image.Type.Sliced;
+            trackImg.color = ColGlassDeep;
+
+            // Fill strictly inside the track using stretch anchors + Image.Type.Filled (NEVER sticks out!)
+            var fillRt = CreateRect(trackRt, "StaminaFill", new Vector2(0f, 0f), new Vector2(1f, 1f), Vector2.zero, new Vector2(-4, -4));
+            staminaFill = fillRt.gameObject.AddComponent<Image>();
+            staminaFill.sprite = sprPill;
+            staminaFill.type = Image.Type.Filled;
+            staminaFill.fillMethod = Image.FillMethod.Horizontal;
+            staminaFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            staminaFill.fillAmount = 1f;
+            staminaFill.color = ColArcaneCyan;
+
+            // Subtle translucent controls strip cleanly spaced below stamina (toggle with [H])
+            var hintPanel = CreateGlassPanel(canvasObj.transform, "ControlsHintBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0, 12), new Vector2(1040, 30));
+            hintPanel.pivot = new Vector2(0.5f, 0f);
+            hintPanel.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.78f);
+            CreateText(hintPanel, "HintText",
+                "[WASD] 이동   ·   [F] 빗자루 비행 (Space 상승 / Ctrl 하강)   ·   [Shift/우클릭] 대시   ·   [Q] 상승기류   ·   [M] BGM   ·   [H] 안내 숨김",
+                14, FontStyle.Normal, ColSoftWhite, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(1020, 26), new Vector2(0.5f, 0.5f));
+            controlsHintBar = hintPanel.gameObject;
+
+            // =========================================================================
+            // 6. BOTTOM-RIGHT: MODERN CIRCULAR ANIME SKILL MEDALLIONS (RADIAL 360 CD!)
+            // =========================================================================
+            var skillRow = CreateRect(canvasObj.transform, "SkillMedallions", new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-34, 58), new Vector2(320, 114));
             skillRow.pivot = new Vector2(1f, 0f);
 
-            // Skill 1: [Q] Arcane Gale
-            var galeBox = CreateSkillBadge(skillRow, "GaleSkill", new Vector2(-230, 0), "Q", "상승기류", ColBurgundy, out galeCooldownMask, out galeCdText);
-            // Skill 2: [Shift] Arcane Dash
-            var dashBox = CreateSkillBadge(skillRow, "DashSkill", new Vector2(-115, 0), "SHIFT", "마법대시", ColCharcoal, out dashCooldownMask, out _);
-            // Skill 3: [F] Magic Broom Flight / Glide
-            var glideBox = CreateSkillBadge(skillRow, "GlideSkill", new Vector2(0, 0), "F / SPACE", "빗자루비행", ColCharcoal, out _, out glideActiveBadge);
+            CreateCircularSkillMedallion(skillRow, "Medallion_Gale", new Vector2(-216, 10), "Q", "상승기류", out galeRadialCd, out galeCenterText, out _);
+            CreateCircularSkillMedallion(skillRow, "Medallion_Dash", new Vector2(-108, 10), "SHIFT", "아케인 대시", out dashRadialCd, out dashCenterText, out _);
+            CreateCircularSkillMedallion(skillRow, "Medallion_Broom", new Vector2(0, 10), "F", "빗자루 비행", out _, out broomCenterText, out broomRingGlow);
         }
 
-        private RectTransform CreateSkillBadge(Transform parent, string name, Vector2 pos, string keyCap, string label,
-            Color bgCol, out Image cdMask, out Text centerText)
+        private void CreateCircularSkillMedallion(Transform parent, string name, Vector2 pos, string keyCap, string label,
+            out Image radialCd, out Text centerTxt, out Image activeRing)
         {
-            var panel = CreatePanel(parent, name, new Vector2(1, 0), new Vector2(1, 0), pos, new Vector2(98, 98), bgCol, ColBrass);
-            panel.pivot = new Vector2(1f, 0f);
+            var root = CreateRect(parent, name, new Vector2(1f, 0f), new Vector2(1f, 0f), pos, new Vector2(86, 86));
+            root.pivot = new Vector2(1f, 0f);
 
-            CreateText(panel, "KeyCap", keyCap, 14, FontStyle.Bold, ColGold,
-                TextAnchor.UpperCenter, new Vector2(0, -10), new Vector2(88, 22), new Vector2(0.5f, 1f));
-            centerText = CreateText(panel, "CenterVal", "READY", 17, FontStyle.Bold, ColArcane,
-                TextAnchor.MiddleCenter, new Vector2(0, 2), new Vector2(88, 30), new Vector2(0.5f, 0.5f));
-            CreateText(panel, "SubLbl", label, 13, FontStyle.Normal, Color.white,
-                TextAnchor.LowerCenter, new Vector2(0, 10), new Vector2(92, 22), new Vector2(0.5f, 0f));
+            // Outer circular glass body
+            var bg = root.gameObject.AddComponent<Image>();
+            bg.sprite = sprCircleGlass;
+            bg.color = Color.white;
 
-            var maskRt = CreateRect(panel, "CdMask", new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(94, 0));
-            maskRt.pivot = new Vector2(0.5f, 0f);
-            cdMask = maskRt.gameObject.AddComponent<Image>();
-            cdMask.color = new Color(0.05f, 0.06f, 0.08f, 0.65f);
-            return panel;
+            // Active luminous outer ring glow (lights up cyan when broom flying!)
+            var ringRt = CreateRect(root, "ActiveRing", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(92, 92));
+            activeRing = ringRt.gameObject.AddComponent<Image>();
+            activeRing.sprite = sprCircleRing;
+            activeRing.color = new Color(ColArcaneCyan.r, ColArcaneCyan.g, ColArcaneCyan.b, 0f);
+
+            // Radial 360-degree cooldown wipe overlay
+            var cdRt = CreateRect(root, "RadialCD", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(80, 80));
+            radialCd = cdRt.gameObject.AddComponent<Image>();
+            radialCd.sprite = sprCircleFill;
+            radialCd.type = Image.Type.Filled;
+            radialCd.fillMethod = Image.FillMethod.Radial360;
+            radialCd.fillOrigin = (int)Image.Origin360.Top;
+            radialCd.fillClockwise = false;
+            radialCd.fillAmount = 0f;
+            radialCd.color = new Color(0.02f, 0.03f, 0.07f, 0.72f);
+
+            // Center state text (READY / 2.4s / FLY)
+            centerTxt = CreateText(root, "CenterState", "READY", 15, FontStyle.Bold, ColSoftWhite,
+                TextAnchor.MiddleCenter, new Vector2(0, 5), new Vector2(76, 28), new Vector2(0.5f, 0.5f));
+
+            // Sleek pill keycap overlapping bottom edge of circle
+            var capRt = CreateRect(root, "KeyCapPill", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, -4), new Vector2(keyCap.Length > 2 ? 56 : 30, 22));
+            var capImg = capRt.gameObject.AddComponent<Image>();
+            capImg.sprite = sprPill;
+            capImg.type = Image.Type.Sliced;
+            capImg.color = ColGlassDeep;
+            CreateText(capRt, "KeyCapTxt", keyCap, 11, FontStyle.Bold, ColGoldBright,
+                TextAnchor.MiddleCenter, Vector2.zero, new Vector2(54, 20), new Vector2(0.5f, 0.5f));
+
+            // Label cleanly underneath with generous breathing room below keycap pill!
+            CreateText(root, "SkillName", label, 13, FontStyle.Bold, ColChampagne,
+                TextAnchor.UpperCenter, new Vector2(0, -24), new Vector2(102, 20), new Vector2(0.5f, 0f));
         }
 
         private void Update()
         {
             if (Player == null) return;
 
-            // Speed & State
+            var kb = Keyboard.current;
+            if (kb != null && kb.hKey.wasPressedThisFrame && controlsHintBar != null)
+            {
+                showControlsHint = !showControlsHint;
+                controlsHintBar.SetActive(showControlsHint);
+            }
+
+            // 1. Telemetry (State, Speed, Altitude, BGM)
             float kmh = Player.HorizontalSpeed * 3.6f;
-            if (speedText != null) speedText.text = $"{kmh:F1} km/h";
+            if (speedText != null) speedText.text = $"{kmh:F1} <size=14>km/h</size>";
+            if (altText != null)
+            {
+                float y = Player.transform.position.y;
+                altText.text = $"ALT {(y >= 0f ? "+" : "")}{y:F1}m";
+            }
             if (stateBadgeText != null)
             {
                 string st = Player.State switch
                 {
-                    WitchMoveState.BroomFly => "✦ MAGIC BROOM FLIGHT",
-                    WitchMoveState.BroomGlide => "✦ BROOM GLIDING",
-                    WitchMoveState.WallRun => "✦ WALL RUN",
-                    WitchMoveState.Dash => "✦ ARCANE DASH",
-                    WitchMoveState.Sprint => "SPRINTING",
-                    WitchMoveState.Slide => "STEAM SLIDE",
+                    WitchMoveState.BroomFly => "MAGIC BROOM",
+                    WitchMoveState.BroomGlide => "BROOM GLIDE",
+                    WitchMoveState.WallRun => "WALL RUN",
+                    WitchMoveState.Dash => "ARCANE DASH",
+                    WitchMoveState.Sprint => "SPRINT",
+                    WitchMoveState.Slide => "SLIDE",
                     WitchMoveState.Jump => "AIRBORNE",
                     WitchMoveState.Fall => "AIRBORNE",
-                    _ => "ACROPOLIS COURIER"
+                    _ => "EXPLORING"
                 };
+                Color badgeCol = (Player.IsOnBroom || Player.IsDashing || Player.IsWallRunning) ? ColArcaneCyan : ColChampagne;
                 stateBadgeText.text = st;
-                stateBadgeText.color = Player.IsOnBroom || Player.IsWallRunning ? ColArcane : ColGold;
+                stateBadgeText.color = badgeCol;
+                if (stateAccentDot != null) stateAccentDot.color = badgeCol;
             }
-
             if (bgmText != null && AudioDirector != null)
                 bgmText.text = $"♪ [M] {AudioDirector.CurrentTrackLabel}";
 
-            // Stamina Bar
+            // 2. Centered Segmented Stamina Bar (gently dims to 0.55 alpha when full & walking, 1.0 when active!)
+            float stamRatio = Mathf.Clamp01(Player.CurrentStamina / Mathf.Max(1f, Player.MaxStamina));
             if (staminaFill != null)
             {
-                float ratio = Mathf.Clamp01(Player.CurrentStamina / Mathf.Max(1f, Player.MaxStamina));
-                staminaFill.rectTransform.sizeDelta = new Vector2(396f * ratio, 14f);
-                staminaFill.color = ratio < 0.25f ? new Color(1f, 0.42f, 0.32f) : (Player.IsOnBroom ? ColArcane : ColGold);
+                staminaFill.fillAmount = stamRatio;
+                staminaFill.color = stamRatio < 0.25f ? ColLowWarn : (Player.IsOnBroom ? ColArcaneCyan : ColGoldBright);
+            }
+            if (staminaPctText != null) staminaPctText.text = $"{Mathf.RoundToInt(stamRatio * 100f)}%";
+            if (staminaGroup != null)
+            {
+                float targetAlpha = (stamRatio > 0.99f && !Player.IsOnBroom && !Player.IsDashing) ? 0.58f : 1.0f;
+                staminaGroup.alpha = Mathf.MoveTowards(staminaGroup.alpha, targetAlpha, Time.deltaTime * 3.5f);
             }
 
-            // Skill Cooldowns
-            if (galeCooldownMask != null && galeCdText != null)
+            // 3. Circular Skill Medallions (Radial 360 Cooldowns + Active Broom Ring Glow)
+            if (galeRadialCd != null && galeCenterText != null)
             {
                 float rem = Player.ArcaneGaleRemainingCooldown;
-                float r = Mathf.Clamp01(rem / Mathf.Max(0.1f, Player.ArcaneGaleCooldown));
-                galeCooldownMask.rectTransform.sizeDelta = new Vector2(94f, 94f * r);
-                galeCdText.text = rem > 0.05f ? $"{rem:F1}s" : "READY";
-                galeCdText.color = rem > 0.05f ? new Color(0.85f, 0.78f, 0.70f) : ColArcane;
+                galeRadialCd.fillAmount = Mathf.Clamp01(rem / Mathf.Max(0.1f, Player.ArcaneGaleCooldown));
+                galeCenterText.text = rem > 0.05f ? $"{rem:F1}s" : "READY";
+                galeCenterText.color = rem > 0.05f ? ColMuted : ColSoftWhite;
             }
-            if (dashCooldownMask != null)
+            if (dashRadialCd != null && dashCenterText != null)
             {
-                float r = Mathf.Clamp01(Player.DashRemainingCooldown / 0.65f);
-                dashCooldownMask.rectTransform.sizeDelta = new Vector2(94f, 94f * r);
+                float rem = Player.DashRemainingCooldown;
+                dashRadialCd.fillAmount = Mathf.Clamp01(rem / 0.65f);
+                dashCenterText.text = rem > 0.05f ? $"{rem:F1}s" : "READY";
+                dashCenterText.color = rem > 0.05f ? ColMuted : ColSoftWhite;
             }
-            if (glideActiveBadge != null)
+            if (broomCenterText != null)
             {
-                glideActiveBadge.text = Player.IsBroomFlying ? "FLYING" : (Player.IsBroomGliding ? "GLIDE" : "MOUNT");
-                glideActiveBadge.color = Player.IsOnBroom ? ColArcane : ColGold;
+                broomCenterText.text = Player.IsBroomFlying ? "FLYING" : (Player.IsBroomGliding ? "GLIDE" : "MOUNT");
+                broomCenterText.color = Player.IsOnBroom ? ColArcaneCyan : ColChampagne;
+            }
+            if (broomRingGlow != null)
+            {
+                float pulse = Player.IsOnBroom ? (0.68f + 0.28f * Mathf.Sin(Time.time * 4.5f)) : 0f;
+                broomRingGlow.color = new Color(ColArcaneCyan.r, ColArcaneCyan.g, ColArcaneCyan.b, pulse);
             }
 
-            // Quest Tracker & Distance
-            if (QuestManager != null && questSubText != null)
+            // 4. Quest Tracker, Compass Ribbon & 3D Floating Screen-Space Objective Diamond
+            Vector3? activeTargetWorld = null;
+            if (QuestManager != null)
             {
+                if (questCountText != null) questCountText.text = $"{QuestManager.CollectedCount} / {QuestManager.TotalCount}";
+                if (questProgressFill != null && QuestManager.TotalCount > 0)
+                    questProgressFill.fillAmount = Mathf.Clamp01((float)QuestManager.CollectedCount / QuestManager.TotalCount);
+
                 if (QuestManager.MissionCompleted)
                 {
-                    questTitleText.text = "✦ 아크로폴리스 야간 특급 배달 완료!";
-                    questSubText.text = $"모든 마법 우편물 배달 성공! ({QuestManager.ElapsedSeconds:F1}초)\n자유롭게 마을과 지붕 위를 비행해 보세요.";
+                    if (questTitleText != null) questTitleText.text = "야간 특급 배달 완료!";
+                    if (questTargetText != null)
+                        questTargetText.text = $"완료 기록 {QuestManager.ElapsedSeconds:F1}s · 자유롭게 아크로폴리스를 비행하세요";
                 }
                 else if (QuestManager.AllParcelsCollected && QuestManager.FinalGoalBeacon != null)
                 {
+                    activeTargetWorld = QuestManager.FinalGoalBeacon.position + Vector3.up * 2.0f;
                     float d = Vector3.Distance(Player.transform.position, QuestManager.FinalGoalBeacon.position);
-                    questSubText.text = $"우편물 {QuestManager.CollectedCount} / {QuestManager.TotalCount} 완료!\n분수대 광장 최종 배달 지점까지 {d:F0}m";
+                    if (questTargetText != null)
+                        questTargetText.text = $"성채 분수대 광장 최종 배달 지점 · {d:F0}m";
                 }
                 else
                 {
                     var nearest = QuestManager.GetNearestUncollectedParcel(Player.transform.position, out float d);
-                    string targetName = nearest != null ? $"{nearest.LandmarkName} ({d:F0}m)" : "탐색 중";
-                    questSubText.text = $"마법 우편물 수거: {QuestManager.CollectedCount} / {QuestManager.TotalCount}   ·   경과 {QuestManager.ElapsedSeconds:F0}s\n다음 목표: {targetName}";
+                    if (nearest != null)
+                    {
+                        activeTargetWorld = nearest.transform.position + Vector3.up * 2.0f;
+                        float dy = nearest.transform.position.y - Player.transform.position.y;
+                        string elevHint = dy > 2.2f ? "▲ 위층" : (dy < -2.2f ? "▼ 아래층" : "● 동일 높이");
+                        if (questTargetText != null)
+                            questTargetText.text = $"{nearest.LandmarkName}\n<color=#6CE0FF>{d:F0}m</color>  ·  {elevHint}  ·  {QuestManager.ElapsedSeconds:F0}s";
+                    }
                 }
 
-                // Toast visibility
                 bool showToast = QuestManager.ToastTimer > 0f && !string.IsNullOrEmpty(QuestManager.LatestToast);
-                if (toastBg != null) toastBg.gameObject.SetActive(showToast);
+                if (toastPanelGo != null) toastPanelGo.SetActive(showToast);
                 if (showToast && toastText != null) toastText.text = QuestManager.LatestToast;
+            }
+
+            UpdateCompassAndWaypoint(activeTargetWorld);
+        }
+
+        private void UpdateCompassAndWaypoint(Vector3? targetWorld)
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+
+            float camYaw = cam.transform.eulerAngles.y;
+            const float pixelsPerDeg = 3.2f; // 160 deg visible across 520px compass ribbon!
+
+            if (compassLabels != null)
+            {
+                for (int i = 0; i < compassLabels.Length; i++)
+                {
+                    float delta = Mathf.DeltaAngle(camYaw, compassAngles[i]);
+                    var rt = compassLabels[i].rectTransform;
+                    rt.anchoredPosition = new Vector2(delta * pixelsPerDeg, -2f);
+                    float edgeFade = Mathf.Clamp01(1f - Mathf.InverseLerp(58f, 80f, Mathf.Abs(delta)));
+                    Color c = compassLabels[i].color;
+                    c.a = edgeFade * 0.92f;
+                    compassLabels[i].color = c;
+                }
+            }
+
+            if (targetWorld.HasValue)
+            {
+                Vector3 toTgt = targetWorld.Value - cam.transform.position;
+                float bearing = Mathf.Atan2(toTgt.x, toTgt.z) * Mathf.Rad2Deg;
+                float relDeg = Mathf.DeltaAngle(camYaw, bearing);
+
+                if (compassQuestMarker != null)
+                {
+                    compassQuestMarker.gameObject.SetActive(true);
+                    float clampedX = Mathf.Clamp(relDeg * pixelsPerDeg, -242f, 242f);
+                    compassQuestMarker.anchoredPosition = new Vector2(clampedX, 0f);
+                }
+
+                // Project target cleanly to 3D screen space (with soft screen-edge clamp when offscreen!)
+                if (screenWaypointRoot != null)
+                {
+                    float distM = Vector3.Distance(Player.transform.position, targetWorld.Value);
+                    Vector3 vp = cam.WorldToViewportPoint(targetWorld.Value);
+                    bool behind = vp.z < 0f;
+                    if (behind) { vp.x = 1f - vp.x; vp.y = 1f - vp.y; }
+
+                    // Keep diamond gently inside screen margins (0.06..0.94 X, 0.14..0.84 Y)
+                    float cx = Mathf.Clamp(vp.x, 0.06f, 0.94f);
+                    float cy = behind ? 0.14f : Mathf.Clamp(vp.y, 0.14f, 0.84f);
+
+                    screenWaypointRoot.gameObject.SetActive(distM > 5.0f);
+                    screenWaypointRoot.anchorMin = new Vector2(cx, cy);
+                    screenWaypointRoot.anchorMax = new Vector2(cx, cy);
+                    screenWaypointRoot.anchoredPosition = Vector2.zero;
+
+                    if (screenWaypointDist != null) screenWaypointDist.text = $"{distM:F0}m";
+                    if (screenWaypointDiamond != null)
+                    {
+                        float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 4.2f);
+                        screenWaypointDiamond.transform.localScale = Vector3.one * pulse;
+                    }
+                }
+            }
+            else
+            {
+                if (compassQuestMarker != null) compassQuestMarker.gameObject.SetActive(false);
+                if (screenWaypointRoot != null) screenWaypointRoot.gameObject.SetActive(false);
             }
         }
 
-        private RectTransform CreatePanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax,
-            Vector2 anchoredPos, Vector2 size, Color bgColor, Color borderColor)
+        // =========================================================================
+        // PROCEDURAL HIGH-DPI VECTOR SPRITE GENERATORS (ROUNDED GLASS / PILL / CIRCLE / DIAMOND)
+        // =========================================================================
+        private static Sprite CreateRoundedCardSprite(int w, int h, int radius, Color topCol, Color botCol, Color borderCol, float borderPx)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            float r = radius;
+            for (int y = 0; y < h; y++)
+            {
+                float fy = y / (float)(h - 1);
+                Color grad = Color.Lerp(botCol, topCol, fy);
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = Mathf.Max(0f, Mathf.Max(r - x, x - (w - 1 - r)));
+                    float dy = Mathf.Max(0f, Mathf.Max(r - y, y - (h - 1 - r)));
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy) - r; // <= 0 inside
+                    float alphaMask = Mathf.Clamp01(0.5f - dist);
+                    if (alphaMask <= 0.001f)
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                        continue;
+                    }
+                    Color c = grad;
+                    // Subtle top edge glass sheen
+                    if (fy > 0.86f && borderPx > 0.1f)
+                        c = Color.Lerp(c, new Color(1f, 0.96f, 0.88f, c.a), (fy - 0.86f) * 0.45f);
+                    // Crisp anti-aliased champagne-gold hairline border
+                    if (borderPx > 0.1f)
+                    {
+                        float borderT = Mathf.Clamp01((dist + borderPx) / Mathf.Max(0.8f, borderPx * 0.65f));
+                        c = Color.Lerp(c, new Color(borderCol.r, borderCol.g, borderCol.b, Mathf.Max(c.a, borderCol.a)), borderT * borderCol.a);
+                    }
+                    c.a *= alphaMask;
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            Vector4 border = new Vector4(radius + 2, radius + 2, radius + 2, radius + 2);
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
+        }
+
+        private static Sprite CreateCircleSprite(int size, Color fillCol, Color borderCol, float borderPx)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float half = (size - 1) * 0.5f;
+            float r = half - 1.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(half, half)) - r;
+                    float a = Mathf.Clamp01(0.5f - d);
+                    if (a <= 0.001f) { tex.SetPixel(x, y, Color.clear); continue; }
+                    Color c = fillCol;
+                    if (borderPx > 0.1f && borderCol.a > 0.01f)
+                    {
+                        float b = Mathf.Clamp01((d + borderPx) / 1.4f);
+                        c = Color.Lerp(c, borderCol, b * borderCol.a);
+                    }
+                    c.a *= a;
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateCircleRingSprite(int size, float thickness)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float half = (size - 1) * 0.5f;
+            float rOuter = half - 2.0f;
+            float rInner = rOuter - thickness;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dist = Vector2.Distance(new Vector2(x, y), new Vector2(half, half));
+                    float aOut = Mathf.Clamp01(0.5f - (dist - rOuter));
+                    float aIn = Mathf.Clamp01(0.5f + (dist - rInner));
+                    float a = aOut * aIn;
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateDiamondSprite(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float half = (size - 1) * 0.5f;
+            float r = half * 0.78f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = Mathf.Abs(x - half);
+                    float dy = Mathf.Abs(y - half);
+                    float manh = dx + dy;
+                    float outer = Mathf.Clamp01((r - manh) * 0.85f);
+                    float innerHole = Mathf.Clamp01((manh - r * 0.44f) * 0.85f);
+                    float coreDot = Mathf.Clamp01((r * 0.24f - manh) * 1.1f);
+                    float a = Mathf.Clamp01(outer * innerHole + coreDot);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private RectTransform CreateGlassPanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax,
+            Vector2 anchoredPos, Vector2 size)
         {
             var rt = CreateRect(parent, name, anchorMin, anchorMax, anchoredPos, size);
-            rt.pivot = new Vector2(anchorMin.x, anchorMax.y);
             var img = rt.gameObject.AddComponent<Image>();
-            img.color = bgColor;
-            var outline = rt.gameObject.AddComponent<Outline>();
-            outline.effectColor = borderColor;
-            outline.effectDistance = new Vector2(2f, -2f);
+            img.sprite = sprGlassCard;
+            img.type = Image.Type.Sliced;
+            img.color = Color.white;
             return rt;
         }
 
@@ -264,11 +666,12 @@ namespace WitchCourier
             txt.fontStyle = style;
             txt.color = color;
             txt.alignment = align;
+            txt.supportRichText = true;
             txt.horizontalOverflow = HorizontalWrapMode.Wrap;
             txt.verticalOverflow = VerticalWrapMode.Overflow;
             var sh = rt.gameObject.AddComponent<Shadow>();
-            sh.effectColor = new Color(0f, 0f, 0f, 0.72f);
-            sh.effectDistance = new Vector2(1.5f, -1.5f);
+            sh.effectColor = new Color(0f, 0f, 0f, 0.78f);
+            sh.effectDistance = new Vector2(1.2f, -1.2f);
             return txt;
         }
     }

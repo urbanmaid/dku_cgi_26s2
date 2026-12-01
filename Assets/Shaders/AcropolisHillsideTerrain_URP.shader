@@ -84,9 +84,14 @@ Shader "WitchCourier/AcropolisHillsideTerrain_URP"
                 half3 cobbleAlb = SAMPLE_TEXTURE2D(_CobbleMap, sampler_CobbleMap, uv).rgb * _CobbleTint.rgb;
                 half3 stoneAlb = SAMPLE_TEXTURE2D(_StoneMap, sampler_StoneMap, uv * 0.65).rgb * _CliffTint.rgb;
 
-                // Subtle organic hillside moss/heather tonal variation using stone micro-texture
-                half mossVar = saturate(sin(IN.positionWS.x * 0.09) * cos(IN.positionWS.z * 0.08) * 0.5h + 0.5h);
-                half3 grassAlb = lerp(_GrassDark.rgb, _GrassLight.rgb, mossVar) * (0.75h + 0.45h * stoneAlb.r);
+                // Multi-scale organic hillside moss/heather/granite variation (breaks up flat green hills into rich twilight foliage!)
+                half mossVar1 = saturate(sin(IN.positionWS.x * 0.085 + 0.5) * cos(IN.positionWS.z * 0.075 - 0.3) * 0.5h + 0.5h);
+                half mossVar2 = saturate(sin((IN.positionWS.x - IN.positionWS.z) * 0.19) * 0.5h + 0.5h);
+                half3 grassBase = lerp(_GrassDark.rgb, _GrassLight.rgb, mossVar1 * 0.7h + mossVar2 * 0.3h);
+                half3 grassAlb = grassBase * (0.68h + 0.58h * stoneAlb.r);
+                // Blend subtle warm granite outcroppings onto outer sloped hillsides
+                half outerRock = smoothstep(0.92h, 0.74h, N.y) * (1.0h - saturate(IN.color.r));
+                grassAlb = lerp(grassAlb, stoneAlb * 0.85h, outerRock * 0.55h);
 
                 // Slope-driven cliff rock blending + vertex-color city cobble vs natural hill grass!
                 half slopeRock = smoothstep(0.84h, 0.52h, N.y);

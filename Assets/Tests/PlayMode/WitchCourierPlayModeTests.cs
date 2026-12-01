@@ -162,26 +162,41 @@ namespace CityCourier.Tests
                     $"Witch drifted out of camera viewport during Broom Flight! vp={vp}");
             }
 
-            // Verify Hand-Grip IK locked onto the wooden broom shaft!
+            // Verify Pure Side-Saddle Front & Rear Hand-Grip IK (RightHand = Front shaft ahead of hips, LeftHand = Rear shaft behind hips!)
             Assert.Greater(driver.BroomHandIK.BroomIKWeight, 0.90f, "Broom Hand IK weight must reach > 0.9 during broom flight");
-            float lDist = Vector3.Distance(leftHand.position, driver.BroomHandIK.BroomGripFront.position);
-            float rDist = Vector3.Distance(rightHand.position, driver.BroomHandIK.BroomGripRear.position);
-            Debug.Log($"[PlayModeTest] Broom Hand-Grip IK distances: LeftHand={lDist:F3}m, RightHand={rDist:F3}m");
-            Assert.Less(lDist, 0.25f, $"Left hand not gripping front broom handle! dist={lDist:F3}m");
-            Assert.Less(rDist, 0.25f, $"Right hand not gripping rear broom handle! dist={rDist:F3}m");
+            float rFrontDist = Vector3.Distance(rightHand.position, driver.BroomHandIK.BroomGripFront.position);
+            float lRearDist = Vector3.Distance(leftHand.position, driver.BroomHandIK.BroomGripRear.position);
+            Debug.Log($"[PlayModeTest] Pure Side-Saddle Hand-Grip IK distances: RightHand(Front)={rFrontDist:F3}m, LeftHand(Rear)={lRearDist:F3}m");
+            Assert.Less(rFrontDist, 0.25f, $"Right hand not gripping front broom handle! dist={rFrontDist:F3}m");
+            Assert.Less(lRearDist, 0.25f, $"Left hand not gripping rear broom handle! dist={lRearDist:F3}m");
 
-            // Capture live 3rd-person Broom Flight over the Grand River & Bridge!
+            // Capture live 3rd-person Broom Flight over the Grand River & Bridge WITH THE REDESIGNED GLASSMORPHIC HUD!
+            var hudCanvas = hud.GetComponentInChildren<Canvas>();
+            if (hudCanvas != null)
+            {
+                hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                hudCanvas.worldCamera = cam;
+                hudCanvas.planeDistance = 0.35f;
+            }
+            yield return null;
             CapturePlayModeFrame(cam, "playmode_05_river_bridge_flight.png");
+            if (hudCanvas != null) hudCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
 
-            // Temporarily orbit camera to side-3/4 close-up to visually inspect Victoria gripping her broom handle!
+            // Temporarily orbit camera to side-3/4 AND front-side close-up to visually inspect Pure Side-Saddle Front/Back Grip & Forward Head!
             camCtrl.enabled = false;
             Vector3 pPos = player.transform.position;
             Vector3 rightSide = player.transform.right;
             Vector3 fwd = player.transform.forward;
-            cam.transform.position = pPos + rightSide * 1.85f + fwd * 1.45f + Vector3.up * 1.25f;
+            // Right-side 3/4 view (looking right at her side-saddle legs, front/back hands on shaft, and head turned forward!)
+            cam.transform.position = pPos - rightSide * 1.95f + fwd * 1.15f + Vector3.up * 1.22f;
             cam.transform.rotation = Quaternion.LookRotation((pPos + Vector3.up * 0.98f - cam.transform.position).normalized, Vector3.up);
             cam.fieldOfView = 42f;
             CapturePlayModeFrame(cam, "playmode_03_broom_grip_closeup.png");
+
+            // Opposite side 3/4 view to inspect BOTH hands cleanly on front & rear shaft!
+            cam.transform.position = pPos + rightSide * 1.95f + fwd * 1.15f + Vector3.up * 1.22f;
+            cam.transform.rotation = Quaternion.LookRotation((pPos + Vector3.up * 0.98f - cam.transform.position).normalized, Vector3.up);
+            CapturePlayModeFrame(cam, "playmode_v5_broom_opposite_side.png");
             camCtrl.enabled = true;
 
             // =========================================================================
@@ -218,6 +233,15 @@ namespace CityCourier.Tests
                 Assert.AreEqual(expectedY[t], player.transform.position.y, 0.35f, $"Unexpected ground height on Hillside Tier {t}");
             }
             Debug.Log("[PlayModeTest] All 3 Hillside Elevation Tiers (0m / +4m / +8m) verified solid & walkable!");
+
+            // =========================================================================
+            // 6. AUTOMATIC WATER-SURFACE MAGIC BROOM RESCUE VERIFICATION
+            // =========================================================================
+            player.TeleportTo(new Vector3(50f, -2.85f, 24f), 0f);
+            for (int k = 0; k < 8; k++) yield return new WaitForFixedUpdate();
+            Assert.IsTrue(player.IsBroomFlying, "Magic Broom must auto-activate over river/canal water to prevent sinking!");
+            Assert.GreaterOrEqual(player.transform.position.y, -2.52f, "Witch must stay safely hovering above water surface!");
+            Debug.Log($"[PlayModeTest] Water-Surface Auto Broom Rescue Verified: posY={player.transform.position.y:F2}m");
 
             player.UseTestOverride = false;
         }

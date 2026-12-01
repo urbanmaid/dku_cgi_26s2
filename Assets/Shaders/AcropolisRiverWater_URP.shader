@@ -142,13 +142,13 @@ Shader "WitchCourier/AcropolisRiverWater_URP"
                 half waveCrest = saturate(dot(N, normalize(half3(-0.35h, 0.90h, 0.25h))) * 0.5h + 0.5h);
                 baseWater += half3(0.025h, 0.068h, 0.095h) * (causticTex * 0.65h + waveCrest * 0.45h);
 
-                // Smooth 3-stop twilight sky mirror reflection (warm sunset amber -> dusk violet -> midnight sapphire)
+                // Smooth 3-stop twilight sky mirror reflection (refined dusk-rose -> mauve -> midnight sapphire; never washes out at low grazing angle!)
                 half ndv = saturate(dot(Nsoft, V));
-                half fresnel = 0.16h + 0.70h * pow(1.0h - ndv, _FresnelPower);
+                half fresnel = 0.14h + 0.50h * pow(1.0h - ndv, _FresnelPower);
                 half3 R = reflect(-V, Nsoft);
                 half ry = saturate(abs(R.y));
-                half3 skyLow = lerp(_SkyHorizonColor.rgb, _SkyMidColor.rgb, smoothstep(0.0h, 0.26h, ry));
-                half3 skyRefl = lerp(skyLow, _SkyZenithColor.rgb, smoothstep(0.20h, 0.72h, ry));
+                half3 skyLow = lerp(_SkyHorizonColor.rgb, _SkyMidColor.rgb, smoothstep(0.0h, 0.22h, ry));
+                half3 skyRefl = lerp(skyLow, _SkyZenithColor.rgb, smoothstep(0.16h, 0.65h, ry));
 
                 // Soft warm twilight sunset shimmer across the rippled sky reflection
                 half sunsetGlow = pow(saturate(dot(normalize(half3(R.x, 0.06h, R.z)), normalize(half3(mainLight.direction.x, 0.06h, mainLight.direction.z)))), 4.0h);

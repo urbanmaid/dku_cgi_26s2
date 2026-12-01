@@ -30,6 +30,8 @@ namespace WitchCourier
             public float Stiffness;
             public float Drag;
             public float WindInfluence;
+            public bool IsSkirt;
+            public bool IsFrontSkirt;
         }
 
         private static readonly int HashSpeed = Animator.StringToHash("Speed");
@@ -119,7 +121,9 @@ namespace WitchCourier
                     RestLocalRot = t.localRotation,
                     Stiffness = isHair ? 55f : (isSkirt ? 68f : 75f),
                     Drag = isHair ? 6.5f : 7.5f,
-                    WindInfluence = isHair ? 1.0f : (isSkirt ? 0.55f : 0.45f)
+                    WindInfluence = isHair ? 1.0f : (isSkirt ? 0.35f : 0.45f),
+                    IsSkirt = isSkirt,
+                    IsFrontSkirt = isSkirt && (n.Contains("Front") || n.Contains("_F_") || n.Contains("Skirt_0") || n.Contains("Skirt_1") || n.Contains("Skirt_7"))
                 });
             }
 
@@ -175,8 +179,8 @@ namespace WitchCourier
 
                 float ridePitch = Mathf.Clamp(-Controller.VerticalSpeed * 2.2f + 2.0f * Mathf.Sin(hoverTime * 3.0f), -16f, 16f);
                 float rideBank = -Controller.TurnInputRate * 18f;
-                Vector3 ridePos = new Vector3(0f, 0.87f + 0.025f * Mathf.Sin(hoverTime * 3.4f), 0.14f);
-                Quaternion rideRot = Quaternion.Euler(ridePitch - 4f, 0f, rideBank);
+                Vector3 ridePos = new Vector3(0f, 0.85f + 0.025f * Mathf.Sin(hoverTime * 3.4f), 0.10f);
+                Quaternion rideRot = Quaternion.Euler(ridePitch - 3f, 0f, rideBank);
 
                 MagicBroomTransform.localPosition = Vector3.Lerp(backPos, ridePos, broomBlend);
                 MagicBroomTransform.localRotation = Quaternion.Slerp(backRot, rideRot, broomBlend);
@@ -219,17 +223,24 @@ namespace WitchCourier
                 if (node.Bone == null) continue;
 
                 float phase = hoverTime * 3.2f + i * 0.65f;
+                float skirtDrapePitch = 0f;
+                if (node.IsSkirt && broomBlend > 0.05f)
+                {
+                    // Gracefully drape baroque skirt downward over seated thighs while side-saddle on broom!
+                    skirtDrapePitch = (node.IsFrontSkirt ? -24f : -12f) * broomBlend;
+                }
+                float windScale = (node.IsSkirt && broomBlend > 0.1f) ? (node.WindInfluence * 0.25f) : node.WindInfluence;
                 Vector3 targetEuler = new Vector3(
-                    (windFwd + windVert * 0.6f + 2.2f * Mathf.Sin(phase)) * node.WindInfluence,
+                    skirtDrapePitch + (windFwd + windVert * 0.6f + 2.2f * Mathf.Sin(phase)) * windScale,
                     0f,
-                    (windSide + 1.8f * Mathf.Cos(phase * 0.85f)) * node.WindInfluence
+                    (windSide + 1.8f * Mathf.Cos(phase * 0.85f)) * windScale
                 );
 
                 // Critically damped spring integration applied cleanly relative to RestLocalRot (never accumulates!)
                 Vector3 accel = (targetEuler - node.CurrentEuler) * node.Stiffness - node.AngularVel * node.Drag;
                 node.AngularVel += accel * dt;
                 node.CurrentEuler += node.AngularVel * dt;
-                node.CurrentEuler.x = Mathf.Clamp(node.CurrentEuler.x, -20f, 24f);
+                node.CurrentEuler.x = Mathf.Clamp(node.CurrentEuler.x, -32f, node.IsSkirt ? 12f : 24f);
                 node.CurrentEuler.z = Mathf.Clamp(node.CurrentEuler.z, -16f, 16f);
 
                 node.Bone.localRotation = node.RestLocalRot * Quaternion.Euler(node.CurrentEuler);

@@ -29,29 +29,32 @@ namespace WitchCourier
             if (anim == null || !anim.isHuman) return;
 
             float w = Mathf.Clamp01(BroomIKWeight);
+            // Pure Side-Saddle Pose: Torso turned sideways (+X), so RIGHT hand sits on the FRONT broom shaft
+            // in front of her hips, and LEFT hand sits on the REAR broom shaft behind her hips!
             if (BroomGripFront != null)
             {
-                anim.SetIKPositionWeight(AvatarIKGoal.LeftHand, w);
-                anim.SetIKRotationWeight(AvatarIKGoal.LeftHand, w * 0.85f);
+                anim.SetIKPositionWeight(AvatarIKGoal.RightHand, w);
+                anim.SetIKRotationWeight(AvatarIKGoal.RightHand, w * 0.65f);
                 if (w > 0.01f)
                 {
-                    anim.SetIKPosition(AvatarIKGoal.LeftHand, BroomGripFront.position);
-                    anim.SetIKRotation(AvatarIKGoal.LeftHand, BroomGripFront.rotation);
+                    anim.SetIKPosition(AvatarIKGoal.RightHand, BroomGripFront.position);
+                    anim.SetIKRotation(AvatarIKGoal.RightHand, BroomGripFront.rotation);
                 }
             }
             if (BroomGripRear != null)
             {
-                anim.SetIKPositionWeight(AvatarIKGoal.RightHand, w);
-                anim.SetIKRotationWeight(AvatarIKGoal.RightHand, w * 0.85f);
+                anim.SetIKPositionWeight(AvatarIKGoal.LeftHand, w);
+                anim.SetIKRotationWeight(AvatarIKGoal.LeftHand, w * 0.65f);
                 if (w > 0.01f)
                 {
-                    anim.SetIKPosition(AvatarIKGoal.RightHand, BroomGripRear.position);
-                    anim.SetIKRotation(AvatarIKGoal.RightHand, BroomGripRear.rotation);
+                    anim.SetIKPosition(AvatarIKGoal.LeftHand, BroomGripRear.position);
+                    anim.SetIKRotation(AvatarIKGoal.LeftHand, BroomGripRear.rotation);
                 }
             }
+            // ONLY turn her HEAD cleanly forward toward the flight path (very low bodyWeight=0.04 preserves pure side-saddle torso!)
             if (LookTarget != null && w > 0.05f)
             {
-                anim.SetLookAtWeight(w * 0.45f, 0.15f, 0.65f, 0.5f, 0.5f);
+                anim.SetLookAtWeight(w * 0.78f, 0.04f, 0.94f, 0.85f, 0.40f);
                 anim.SetLookAtPosition(LookTarget.position);
             }
             else

@@ -149,10 +149,22 @@ namespace CityCourier.Editor
             var cobbleMat = dpMats["MAT_DP_Cobblestone"];
             var stoneMat = dpMats["MAT_DP_DirtyBeigeStone"];
 
-            // Tier 0 River Quay Edging
-            CreateQuayBorder(terrainRoot, "QuayEdge_RiverSouthW", new Vector3(-38f, -0.10f, 53.7f), new Vector3(160f, 0.45f, 0.7f), stoneMat);
-            CreateQuayBorder(terrainRoot, "QuayEdge_RiverSouthE", new Vector3(96f, -0.10f, 53.7f), new Vector3(76f, 0.45f, 0.7f), stoneMat);
-            CreateQuayBorder(terrainRoot, "QuayEdge_RiverNorth", new Vector3(0f, -0.10f, 82.3f), new Vector3(240f, 0.45f, 0.7f), stoneMat);
+            // Full-Depth Vertical 2K-PBR Stone River & Canal Embankment Quay Walls (Y = +0.20m -> -7.0m, ZERO sloped gaps!)
+            var ironMat = dpMats["MAT_DP_CharcoalIron"];
+            // South Bank of Grand River (Z = 53.6, split cleanly around the East Canal opening X = 42..58!)
+            CreateQuayBorder(terrainRoot, "QuayWall_RiverSouthW", new Vector3(-29f, -3.40f, 53.5f), new Vector3(142f, 7.20f, 1.4f), stoneMat);
+            CreateQuayBorder(terrainRoot, "QuayWall_RiverSouthE", new Vector3(92f, -3.40f, 53.5f), new Vector3(68f, 7.20f, 1.4f), stoneMat);
+            // North Bank of Grand River (Z = 82.5)
+            CreateQuayBorder(terrainRoot, "QuayWall_RiverNorth", new Vector3(0f, -3.40f, 82.5f), new Vector3(240f, 7.20f, 1.4f), stoneMat);
+            // West & East Vertical Masonry Walls lining the ENTIRE East Canal (X = 41.5 & X = 58.5, Z = -60..+53.5)!
+            CreateQuayBorder(terrainRoot, "QuayWall_EastCanalW", new Vector3(41.5f, -3.40f, -3.0f), new Vector3(1.4f, 7.20f, 114.0f), stoneMat);
+            CreateQuayBorder(terrainRoot, "QuayWall_EastCanalE", new Vector3(58.5f, -3.40f, -3.0f), new Vector3(1.4f, 7.20f, 114.0f), stoneMat);
+            // Top coping stone rims along every embankment (crisp edge cleanly above terrain Y = 0.0!)
+            CreateQuayBorder(terrainRoot, "QuayCoping_RiverSouthW", new Vector3(-29f, 0.14f, 53.5f), new Vector3(142f, 0.24f, 1.8f), cobbleMat);
+            CreateQuayBorder(terrainRoot, "QuayCoping_RiverSouthE", new Vector3(92f, 0.14f, 53.5f), new Vector3(68f, 0.24f, 1.8f), cobbleMat);
+            CreateQuayBorder(terrainRoot, "QuayCoping_RiverNorth", new Vector3(0f, 0.14f, 82.5f), new Vector3(240f, 0.24f, 1.8f), cobbleMat);
+            CreateQuayBorder(terrainRoot, "QuayCoping_CanalW", new Vector3(41.5f, 0.14f, -3.0f), new Vector3(1.8f, 0.24f, 114.0f), cobbleMat);
+            CreateQuayBorder(terrainRoot, "QuayCoping_CanalE", new Vector3(58.5f, 0.14f, -3.0f), new Vector3(1.8f, 0.24f, 114.0f), cobbleMat);
 
             // Glossy Normal-Mapped Twilight Grand River Water & East Canal Water (exact seamless height & flush T-junction!)
             CreateWaterPlane(terrainRoot, "Water_GrandAcropolisRiver", new Vector3(0f, -3.25f, 68f), new Vector3(380f, 1f, 32f), riverWaterMat);
@@ -195,10 +207,9 @@ namespace CityCourier.Editor
                 StripAllColliders(PlaceDpPrefab("Railway/PF_DP_RailwayTrack_10m", tier0Root, new Vector3(0f, 0.02f, z), 0f));
             }
 
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(-15f, 0.01f, 6f), 0f);
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(-25f, 0.01f, 6f), 0f);
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(16f, 0.01f, 14f), 0f);
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(0f, 0.01f, 90f), 0f);
+            // Purposeful, non-overlapping centerpiece plaza medallions cleanly raised +0.10m (ZERO Z-fighting, ZERO building overlap!)
+            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(-19.0f, 0.10f, 4.8f), 0f);
+            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(0f, 0.10f, 90.0f), 0f);
 
             PlaceDpPrefab("Props/PF_DP_SteamPipe_OverheadArch", tier0Root, new Vector3(0f, 0f, -6f), 0f);
             PlaceDpPrefab("Buildings/PF_DP_TownArchGate", tier0Root, new Vector3(0f, 0f, 18f), 0f, addClimbCollider: true);
@@ -230,8 +241,8 @@ namespace CityCourier.Editor
             PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", tier0Root, new Vector3(20.5f, 0f, 43.5f), 180f, addClimbCollider: true);
             PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", tier0Root, new Vector3(-20.5f, 0f, 43.5f), 180f, addClimbCollider: true);
 
-            // Fountain Square Centerpiece (Y = 0.0m)
-            var fountain = PlaceDpPrefab("Props/PF_DP_PlazaFountain", tier0Root, new Vector3(-17.5f, 0f, 6.0f), 0f, addClimbCollider: true);
+            // Fountain Square Centerpiece (seated cleanly atop the +0.10m centerpiece medallion!)
+            var fountain = PlaceDpPrefab("Props/PF_DP_PlazaFountain", tier0Root, new Vector3(-19.0f, 0.22f, 4.8f), 0f, addClimbCollider: true);
             if (fountain != null)
             {
                 AddParticleEffect(fountain.transform, "FountainWaterSpray", new Vector3(0f, 3.85f, 0f),
@@ -241,26 +252,29 @@ namespace CityCourier.Editor
 
             // =========================================================================
             // C) DISTRICT 02 (TIER 1, Y = +4.0m): WEST CLOCKTOWER & WITCH ATELIER HILLSIDE TERRACE!
-            //    Connected naturally from Fountain Plaza (Y=0) by 2 Grand Walkable Stone Staircases + Retaining Walls!
+            //    Full Boxed Stone Bastion Retaining Walls (East Front + North Riverfront + South Return) -> ZERO exposed cliffs!
             // =========================================================================
             var westHillRoot = new GameObject("02_Tier1_WestClocktowerHill_4m").transform;
             westHillRoot.SetParent(townRoot, false);
 
-            // Continuous Stone Retaining Wall along X = -32m separating Tier 0 Plaza (0m) from West Hill (+4m)!
-            for (int z = -40; z <= 40; z += 8)
+            // East Front Wall (X = -32, yaw=90 facing East)
+            for (int z = -40; z <= 44; z += 8)
             {
-                if (z == 8 || z == -16) continue; // Leave openings for our 2 Grand Walkable Stone Staircases!
+                if (z == 8 || z == -16) continue; // Openings for 2 Grand Walkable Stone Staircases!
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", westHillRoot, new Vector3(-32.0f, 0f, z), 90f);
             }
+            // North Riverfront Return Wall (Z = 48, yaw=0 facing North over the Grand River!)
+            for (int x = -36; x >= -84; x -= 8)
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", westHillRoot, new Vector3(x, 0f, 48.0f), 0f);
+            // South Return Wall (Z = -44, yaw=180 facing South!)
+            for (int x = -36; x >= -84; x -= 8)
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", westHillRoot, new Vector3(x, 0f, -44.0f), 180f);
+
             // 2 Walkable Grand Stone Staircases climbing West (-X) from Y=0 -> Y=+4.0m!
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", westHillRoot, new Vector3(-30.0f, 0f, 8.0f), 90f);
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", westHillRoot, new Vector3(-30.0f, 0f, -16.0f), 90f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", westHillRoot, new Vector3(-29.8f, 0f, 8.0f), 90f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", westHillRoot, new Vector3(-29.8f, 0f, -16.0f), 90f);
 
-            // Paved Hilltop Terrace Squares & Unified 2K PBR Gothic Buildings perched at Y = +4.0m!
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", westHillRoot, new Vector3(-40f, 4.0f, 6f), 0f);
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", westHillRoot, new Vector3(-40f, 4.0f, 18f), 0f);
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", westHillRoot, new Vector3(-40f, 4.0f, -16f), 0f);
-
+            // Clean Continuous 2K PBR Cobblestone Terrain Deck (ZERO overlapping Plaza Z-fighting!) + Gothic Buildings cleanly inset!
             var workshop = PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", westHillRoot, new Vector3(-48f, 4.0f, 6.0f), 90f, addClimbCollider: true);
             var westClock = PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", westHillRoot, new Vector3(-41f, 4.0f, 20.0f), 32f, addClimbCollider: true);
             if (westClock != null)
@@ -275,82 +289,100 @@ namespace CityCourier.Editor
                 if (wsGear != null) wsGear.AddComponent<RotatingClockworkGear>().DegreesPerSecond = -34f;
             }
             PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", westHillRoot, new Vector3(-48f, 4.0f, -8f), 90f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", westHillRoot, new Vector3(-48f, 4.0f, -20f), 90f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", westHillRoot, new Vector3(-42f, 4.0f, 36f), 145f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", westHillRoot, new Vector3(-56f, 4.0f, 38f), 180f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", westHillRoot, new Vector3(-66f, 4.0f, 26f), 90f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", westHillRoot, new Vector3(-66f, 4.0f, 10f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", westHillRoot, new Vector3(-48f, 4.0f, -22f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", westHillRoot, new Vector3(-44f, 4.0f, 35f), 145f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", westHillRoot, new Vector3(-56f, 4.0f, 36f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", westHillRoot, new Vector3(-66f, 4.0f, 24f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", westHillRoot, new Vector3(-66f, 4.0f, 8f), 90f, addClimbCollider: true);
             PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", westHillRoot, new Vector3(-66f, 4.0f, -12f), 90f, addClimbCollider: true);
-            // West Hilltop Terrace Streetlamps!
+            // West Hilltop Terrace Streetlamps (cleanly inset >= 3m inside the retaining wall!)
             for (int z = -28; z <= 32; z += 16)
             {
-                var wl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", westHillRoot, new Vector3(-34.2f, 4.0f, z), 90f, addSolidBox: true);
+                var wl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", westHillRoot, new Vector3(-35.2f, 4.0f, z), 90f, addSolidBox: true);
                 if (wl != null) AddWarmPointLight(wl.transform, "HillLamp", new Vector3(0f, 4.1f, 0f), ParseHex("#FFB95E"), 6.5f, 16f);
             }
 
             // =========================================================================
             // D) DISTRICT 03 (TIER 1, Y = +4.0m): NORTH MID-HILL RIVERVIEW TERRACE!
-            //    Grand Stone Retaining Wall + 3 Walkable Stone Staircases rising from North Waterfront (0m -> +4m)!
+            //    Full 3-Sided Stone Bastion Walls (South Front + West Side + East Side) -> ZERO exposed terrace cliffs!
             // =========================================================================
             var northTier1 = new GameObject("03_Tier1_NorthMidHillTerrace_4m").transform;
             northTier1.SetParent(townRoot, false);
 
-            for (int x = -64; x <= 64; x += 8)
+            // South Front Wall (Z = 100, yaw=180 facing South over the river!)
+            for (int x = -68; x <= 68; x += 8)
             {
                 if (x == 0 || x == -24 || x == 24) continue; // Openings for 3 Grand Walkable Staircases!
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier1, new Vector3(x, 0f, 100.0f), 180f);
             }
+            // West & East Side Return Bastion Walls (X = -72 facing West -90, X = +72 facing East +90) -> ELIMINATES Screenshot 2 cliff!
+            for (int z = 104; z <= 168; z += 8)
+            {
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier1, new Vector3(-72.0f, 0f, z), -90f);
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier1, new Vector3(72.0f, 0f, z), 90f);
+            }
             // 3 Grand Walkable Stone Staircases climbing North (+Z) from Riverfront (Y=0) -> Mid-Hill Terrace (Y=+4m)!
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(0f, 0f, 98.0f), 180f);
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(-24f, 0f, 98.0f), 180f);
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(24f, 0f, 98.0f), 180f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(0f, 0f, 97.8f), 180f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(-24f, 0f, 97.8f), 180f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(24f, 0f, 97.8f), 180f);
 
             // Grand Arch Gate welcoming the Witch at the top of the Central North Staircase!
-            PlaceDpPrefab("Buildings/PF_DP_TownArchGate", northTier1, new Vector3(0f, 4.0f, 105.5f), 0f, addClimbCollider: true);
-            for (int x = -36; x <= 36; x += 12)
-                PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", northTier1, new Vector3(x, 4.0f, 112f), 0f);
+            PlaceDpPrefab("Buildings/PF_DP_TownArchGate", northTier1, new Vector3(0f, 4.0f, 106.5f), 0f, addClimbCollider: true);
 
-            // Rich Unified 2K PBR Victorian Gothic Street Fronts overlooking the River at Y = +4.0m!
-            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northTier1, new Vector3(-14f, 4.0f, 109f), 180f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", northTier1, new Vector3(-42f, 4.0f, 109f), 180f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", northTier1, new Vector3(-56f, 4.0f, 110f), 165f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", northTier1, new Vector3(-68f, 4.0f, 112f), 150f, addClimbCollider: true);
+            // Rich Unified 2K PBR Victorian Gothic Street Fronts cleanly inset >= 9m from ALL side walls (ZERO overhang!)
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northTier1, new Vector3(-14f, 4.0f, 111f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", northTier1, new Vector3(-38f, 4.0f, 111f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", northTier1, new Vector3(-51f, 4.0f, 112f), 170f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", northTier1, new Vector3(-61f, 4.0f, 115f), 155f, addClimbCollider: true);
 
-            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northTier1, new Vector3(14f, 4.0f, 109f), 180f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", northTier1, new Vector3(42f, 4.0f, 109f), 180f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", northTier1, new Vector3(54f, 4.0f, 109f), 180f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", northTier1, new Vector3(66f, 4.0f, 112f), -155f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northTier1, new Vector3(14f, 4.0f, 111f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", northTier1, new Vector3(38f, 4.0f, 111f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", northTier1, new Vector3(50f, 4.0f, 111f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", northTier1, new Vector3(61f, 4.0f, 115f), -155f, addClimbCollider: true);
 
-            // Terrace edge gas lamps & autumn/pine trees
+            // Terrace edge gas lamps cleanly spaced >= 3m inside the retaining wall + trees ONLY in clear open bays!
             for (int x = -54; x <= 54; x += 18)
             {
-                var nl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", northTier1, new Vector3(x, 4.0f, 102.2f), 180f, addSolidBox: true);
+                var nl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", northTier1, new Vector3(x, 4.0f, 103.0f), 180f, addSolidBox: true);
                 if (nl != null) AddWarmPointLight(nl.transform, "NorthTerraceLamp", new Vector3(0f, 4.1f, 0f), ParseHex("#FFB95E"), 7.0f, 18f);
-                PlaceDpPrefab(Mathf.Abs(x) % 36 == 0 ? "Props/PF_DP_StreetTree_Autumn" : "Props/PF_DP_StreetTree_Pine",
-                    northTier1, new Vector3(x + 7f, 4.0f, 104.5f), x * 21f, addSolidBox: true);
             }
+            // Trees placed strictly with >= 4.5m clearance from retaining walls AND buildings!
+            PlaceDpPrefab("Props/PF_DP_StreetTree_Autumn", northTier1, new Vector3(-31f, 4.0f, 105.5f), 25f, addSolidBox: true);
+            PlaceDpPrefab("Props/PF_DP_StreetTree_Pine", northTier1, new Vector3(31f, 4.0f, 105.5f), 140f, addSolidBox: true);
+            PlaceDpPrefab("Props/PF_DP_StreetTree_Autumn", northTier1, new Vector3(-60f, 4.0f, 127f), 70f, addSolidBox: true);
+            PlaceDpPrefab("Props/PF_DP_StreetTree_Pine", northTier1, new Vector3(60f, 4.0f, 127f), 210f, addSolidBox: true);
 
             // =========================================================================
             // E) DISTRICT 04 (TIER 2, Y = +8.0m): UPPER ACROPOLIS TWIN-CLOCKTOWER GOTHIC CITADEL!
-            //    100% Unified 2K-PBR Kitbashed Grand Citadel crowning the +8m Hilltop Plaza!
+            //    Full 4-Sided Boxed Stone Bastion Walls (South + West + East + North) -> ZERO exposed cliffs!
             // =========================================================================
             var northTier2 = new GameObject("04_Tier2_UpperAcropolisCitadel_8m").transform;
             northTier2.SetParent(townRoot, false);
 
-            for (int x = -48; x <= 48; x += 8)
+            // South Front Wall (Z = 128, yaw=180 facing South)
+            for (int x = -44; x <= 44; x += 8)
             {
                 if (x == -8 || x == 8) continue; // Twin Grand Staircases ascending from +4m -> +8m!
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier2, new Vector3(x, 4.0f, 128.0f), 180f);
             }
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier2, new Vector3(-8f, 4.0f, 126.0f), 180f);
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier2, new Vector3(8f, 4.0f, 126.0f), 180f);
+            // West & East Side Bastion Walls (X = -48 facing West -90, X = +48 facing East +90)
+            for (int z = 132; z <= 168; z += 8)
+            {
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier2, new Vector3(-48.0f, 4.0f, z), -90f);
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier2, new Vector3(48.0f, 4.0f, z), 90f);
+            }
+            // North Back Bastion Wall (Z = 172, yaw=0 facing North into forested hill!)
+            for (int x = -44; x <= 44; x += 8)
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier2, new Vector3(x, 4.0f, 172.0f), 0f);
 
-            for (int x = -24; x <= 24; x += 12)
-                for (int z = 136; z <= 160; z += 12)
-                    PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", northTier2, new Vector3(x, 8.0f, z), 0f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier2, new Vector3(-8f, 4.0f, 125.8f), 180f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier2, new Vector3(8f, 4.0f, 125.8f), 180f);
 
-            // Hilltop Grand Fountain centerpiece at Y = +8.0m!
-            var hillFountain = PlaceDpPrefab("Props/PF_DP_PlazaFountain", northTier2, new Vector3(0f, 8.0f, 141f), 0f, addClimbCollider: true);
+            // Single Purposeful Centerpiece Plaza Medallion cleanly raised +0.10m under the Hilltop Fountain (ZERO Z-fighting!)
+            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", northTier2, new Vector3(0f, 8.10f, 141f), 0f);
+
+            // Hilltop Grand Fountain centerpiece seated flush atop the +8.10m medallion!
+            var hillFountain = PlaceDpPrefab("Props/PF_DP_PlazaFountain", northTier2, new Vector3(0f, 8.22f, 141f), 0f, addClimbCollider: true);
             if (hillFountain != null)
             {
                 AddParticleEffect(hillFountain.transform, "CitadelFountainSpray", new Vector3(0f, 3.85f, 0f),
@@ -359,13 +391,13 @@ namespace CityCourier.Editor
             }
 
             // 100% UNIFIED 2K PBR GRAND GOTHIC CITADEL (Kitbashed cleanly from our high-detail Dieselpunk landmarks!)
-            var citadelHall = PlaceDpPrefab("Buildings/PF_DP_BoilerFactory_Hall", northTier2, new Vector3(0f, 8.0f, 158f), 0f, addClimbCollider: true);
+            var citadelHall = PlaceDpPrefab("Buildings/PF_DP_BoilerFactory_Hall", northTier2, new Vector3(0f, 8.0f, 159f), 0f, addClimbCollider: true);
             if (citadelHall != null) citadelHall.transform.localScale = new Vector3(1.22f, 1.28f, 1.18f);
-            PlaceDpPrefab("Buildings/PF_DP_TownArchGate", northTier2, new Vector3(0f, 8.0f, 150.5f), 0f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_TownArchGate", northTier2, new Vector3(0f, 8.0f, 151.0f), 0f, addClimbCollider: true);
 
             // Twin 32m Gothic Clocktowers flanking the Hilltop Citadel (rising 41m above the River Valley!!)
-            var ctLeft = PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", northTier2, new Vector3(-14.5f, 8.0f, 154f), 180f, addClimbCollider: true);
-            var ctRight = PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", northTier2, new Vector3(14.5f, 8.0f, 154f), 180f, addClimbCollider: true);
+            var ctLeft = PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", northTier2, new Vector3(-14.5f, 8.0f, 155f), 180f, addClimbCollider: true);
+            var ctRight = PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", northTier2, new Vector3(14.5f, 8.0f, 155f), 180f, addClimbCollider: true);
             foreach (var ct in new[] { ctLeft, ctRight })
             {
                 if (ct == null) continue;
@@ -373,39 +405,45 @@ namespace CityCourier.Editor
                 var g = PlaceDpPrefab("Props/PF_DP_GearCluster_Wall", ct.transform, new Vector3(0f, 13.8f, 3.25f), 0f);
                 if (g != null) g.AddComponent<RotatingClockworkGear>().DegreesPerSecond = (ct == ctLeft) ? 22f : -22f;
             }
-            // Flanking Guild Turrets & Workshops along the +8m Hilltop!
+            // Flanking Guild Turrets & Workshops cleanly inset >= 8m inside ALL bastion walls!
             PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northTier2, new Vector3(-26f, 8.0f, 148f), 150f, addClimbCollider: true);
             PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northTier2, new Vector3(26f, 8.0f, 148f), -150f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", northTier2, new Vector3(-38f, 8.0f, 142f), 135f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", northTier2, new Vector3(38f, 8.0f, 142f), -135f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", northTier2, new Vector3(-37f, 8.0f, 143f), 135f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", northTier2, new Vector3(37f, 8.0f, 143f), -135f, addClimbCollider: true);
 
             // =========================================================================
             // F) DISTRICT 05 (TIER 1, Y = +4.0m): EAST BOILER WORKS HILLSIDE RIDGE (Across East Canal)!
+            //    Full 3-Sided Stone Bastion Walls (West Front + North Riverfront + South Return)!
             // =========================================================================
             var eastHill = new GameObject("05_Tier1_EastBoilerRidge_4m").transform;
             eastHill.SetParent(townRoot, false);
 
-            for (int z = -36; z <= 40; z += 8)
+            for (int z = -40; z <= 44; z += 8)
             {
                 if (z == 12 || z == -20) continue; // Openings for 2 Walkable East Ridge Staircases!
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", eastHill, new Vector3(68.0f, 0f, z), -90f);
             }
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", eastHill, new Vector3(66.0f, 0f, 12.0f), -90f);
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", eastHill, new Vector3(66.0f, 0f, -20.0f), -90f);
+            for (int x = 72; x <= 104; x += 8)
+            {
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", eastHill, new Vector3(x, 0f, 48.0f), 0f);
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", eastHill, new Vector3(x, 0f, -44.0f), 180f);
+            }
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", eastHill, new Vector3(65.8f, 0f, 12.0f), -90f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", eastHill, new Vector3(65.8f, 0f, -20.0f), -90f);
 
-            var factory = PlaceDpPrefab("Buildings/PF_DP_BoilerFactory_Hall", eastHill, new Vector3(82f, 4.0f, 14f), 90f, addClimbCollider: true);
+            var factory = PlaceDpPrefab("Buildings/PF_DP_BoilerFactory_Hall", eastHill, new Vector3(84f, 4.0f, 14f), 90f, addClimbCollider: true);
             if (factory != null)
             {
                 AddParticleEffect(factory.transform, "FactorySmokestackPlume", new Vector3(4.8f, 19.2f, 3.4f),
                     new Color(0.75f, 0.72f, 0.78f, 0.38f), new Color(0.35f, 0.36f, 0.42f, 0f), 1.4f, 4.2f, 16f, 0.9f, 5.5f, gravity: -0.08f);
             }
-            PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", eastHill, new Vector3(82f, 4.0f, -14f), -55f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", eastHill, new Vector3(78f, 4.0f, 38f), 180f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", eastHill, new Vector3(88f, 4.0f, 38f), 180f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", eastHill, new Vector3(78f, 4.0f, -28f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", eastHill, new Vector3(83f, 4.0f, -14f), -55f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", eastHill, new Vector3(79f, 4.0f, 36f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", eastHill, new Vector3(90f, 4.0f, 36f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", eastHill, new Vector3(79f, 4.0f, -28f), 90f, addClimbCollider: true);
 
             // =========================================================================
-            // G) DISTRICT 06: 240m Elevated Cross-Town 999 Viaduct + Moving Train & Extended Tram!
+            // G) DISTRICT 06: 240m Elevated Cross-Town 999 Viaduct + Deep Canal Pier Foundations + Moving Trains!
             // =========================================================================
             var railRoot = new GameObject("06_ElevatedViaduct_And_MovingTrains").transform;
             railRoot.SetParent(townRoot, false);
@@ -413,6 +451,23 @@ namespace CityCourier.Editor
             {
                 PlaceDpPrefab("Railway/PF_DP_Viaduct_Arch_16m", railRoot, new Vector3(x, 0f, 32f), 90f);
                 StripAllColliders(PlaceDpPrefab("Railway/PF_DP_RailwayTrack_10m", railRoot, new Vector3(x, 8.40f, 32f), 90f));
+            }
+            // Automatically ground EVERY viaduct pier joint (px = -104, -88, ..., 40, 56, ...) straight into the canal bed (-7.2m)
+            // so ZERO viaduct piers EVER float in mid-air over the East Canal!
+            for (int px = -104; px <= 104; px += 16)
+            {
+                float groundY = Mathf.Min(
+                    EvaluateTerrainHeight(px, 32f),
+                    Mathf.Min(EvaluateTerrainHeight(px - 2.6f, 32f), EvaluateTerrainHeight(px + 2.6f, 32f))
+                );
+                if (groundY < -0.15f)
+                {
+                    // Main massive masonry pier shaft extending seamlessly from viaduct base (Y=+0.25) straight down to Y=-7.2m!
+                    CreateQuayBorder(railRoot, $"ViaductCanalPier_{px}", new Vector3(px, -3.48f, 32f), new Vector3(5.55f, 7.45f, 6.20f), stoneMat);
+                    // Stepped cutwater footing collar right at waterline!
+                    CreateQuayBorder(railRoot, $"ViaductCanalFooting_{px}", new Vector3(px, -5.30f, 32f), new Vector3(6.35f, 3.80f, 7.20f), stoneMat);
+                    CreateQuayBorder(railRoot, $"ViaductCanalCollar_{px}", new Vector3(px, -0.05f, 32f), new Vector3(5.85f, 0.36f, 6.45f), ironMat);
+                }
             }
             var station = PlaceDpPrefab("Railway/PF_DP_Station_Canopy_16m", railRoot, new Vector3(-16f, 7.65f, 26.2f), 90f);
             if (station != null)
@@ -496,30 +551,35 @@ namespace CityCourier.Editor
                 "Buildings/PF_DP_House_CornerTurret_C",
                 "Buildings/PF_DP_House_TallBrick_D"
             };
-            // Sprinkle natural hillside cottages along outer slopes (snapped cleanly to exact sculpted terrain height!)
+            // Sprinkle natural hillside cottages along outer slopes with solid 2K PBR stone basement plinths (ZERO hovering corners!)
             Vector2[] hillHouseCoords = {
-                new Vector2(-82, 98), new Vector2(-94, 114), new Vector2(-76, 134), new Vector2(-62, 152),
-                new Vector2(82, 100), new Vector2(96, 118), new Vector2(76, 138), new Vector2(58, 156),
-                new Vector2(-84, 24), new Vector2(-88, -6), new Vector2(-78, -32),
-                new Vector2(100, 26), new Vector2(102, -4), new Vector2(92, -36),
-                new Vector2(-30, -52), new Vector2(26, -54), new Vector2(0, 178)
+                new Vector2(-88, 106), new Vector2(-98, 124), new Vector2(-86, 144), new Vector2(-66, 184),
+                new Vector2(88, 106), new Vector2(98, 124), new Vector2(86, 144), new Vector2(66, 184),
+                new Vector2(-92, 24), new Vector2(-96, -6), new Vector2(-88, -32),
+                new Vector2(114, 24), new Vector2(116, -4), new Vector2(106, -34),
+                new Vector2(-30, -56), new Vector2(26, -58), new Vector2(0, 186)
             };
             for (int i = 0; i < hillHouseCoords.Length; i++)
             {
                 float hx = hillHouseCoords[i].x;
                 float hz = hillHouseCoords[i].y;
-                float hy = EvaluateTerrainHeight(hx, hz) - 0.6f; // Embed foundation cleanly into hillside slope!
-                PlaceDpPrefab(housePool[i % housePool.Length], propsRoot, new Vector3(hx, hy, hz), (i * 53f) % 360f, addClimbCollider: true);
+                float hy = EvaluateTerrainHeight(hx, hz) - 0.15f;
+                float yawH = (i * 53f) % 360f;
+                PlaceDpPrefab(housePool[i % housePool.Length], propsRoot, new Vector3(hx, hy, hz), yawH, addClimbCollider: true);
+                // Solid stone masonry basement plinth reaching 5.5m down into the hillside slope so corners NEVER float!
+                var plinth = CreateQuayBorder(propsRoot, $"HillCottagePlinth_{i}", new Vector3(hx, hy - 2.65f, hz), new Vector3(9.4f, 5.5f, 9.4f), stoneMat);
+                if (plinth != null) plinth.transform.rotation = Quaternion.Euler(0f, yawH, 0f);
             }
-            // Lush Twilight Pine & Autumn Forest Trees blanketing the surrounding rolling hills!
-            for (int i = 0; i < 135; i++)
+            // Lush Twilight Pine & Autumn Forest Trees blanketing the surrounding rolling hills (strictly clear of walls & roads!)
+            for (int i = 0; i < 140; i++)
             {
                 float angle = (float)(rng.NextDouble() * Math.PI * 2.0);
-                float radius = 82f + (float)(rng.NextDouble() * 105f);
+                float radius = 88f + (float)(rng.NextDouble() * 102f);
                 float tx = Mathf.Cos(angle) * radius;
-                float tz = 52f + Mathf.Sin(angle) * radius;
-                if (tz > 44f && tz < 90f) continue; // Keep wide river valley clear!
-                if (tx > 36f && tx < 64f && tz < 56f) continue; // Keep east canal clear!
+                float tz = 56f + Mathf.Sin(angle) * radius;
+                if (tz > 42f && tz < 92f) continue; // Keep wide river valley & banks clear!
+                if (tx > 35f && tx < 65f && tz < 56f) continue; // Keep east canal clear!
+                if (Mathf.Abs(tx) < 77f && tz > 95f && tz < 177f) continue; // Keep North Tier 1 & Tier 2 bastion walls clear!
                 float ty = EvaluateTerrainHeight(tx, tz) - 0.30f;
                 string treePf = (i % 3 == 0) ? "Props/PF_DP_StreetTree_Autumn" : "Props/PF_DP_StreetTree_Pine";
                 var treeGo = PlaceDpPrefab(treePf, propsRoot, new Vector3(tx, ty, tz), (float)(rng.NextDouble() * 360.0), addSolidBox: false);
@@ -657,19 +717,20 @@ namespace CityCourier.Editor
                 foreach (var tr in broomGo.GetComponentsInChildren<Transform>(true))
                     tr.gameObject.layer = 2;
 
+                // Pure Side-Saddle Front & Rear Grips (RightHand grips front shaft ahead of hips, LeftHand grips rear shaft behind hips!)
                 var gripFront = new GameObject("BroomGripFront").transform;
                 gripFront.SetParent(broomPivot.transform, false);
-                gripFront.localPosition = new Vector3(-0.025f, 0.005f, 0.42f);
-                gripFront.localRotation = Quaternion.Euler(14f, 22f, -72f);
+                gripFront.localPosition = new Vector3(0.01f, 0.03f, 0.18f);
+                gripFront.localRotation = Quaternion.Euler(18f, -82f, 12f);
 
                 var gripRear = new GameObject("BroomGripRear").transform;
                 gripRear.SetParent(broomPivot.transform, false);
-                gripRear.localPosition = new Vector3(0.025f, 0.005f, 0.22f);
-                gripRear.localRotation = Quaternion.Euler(14f, -22f, 72f);
+                gripRear.localPosition = new Vector3(-0.01f, 0.015f, -0.27f);
+                gripRear.localRotation = Quaternion.Euler(14f, -96f, -10f);
 
                 var lookAhead = new GameObject("BroomLookTarget").transform;
                 lookAhead.SetParent(broomPivot.transform, false);
-                lookAhead.localPosition = new Vector3(0f, 0.58f, 3.2f);
+                lookAhead.localPosition = new Vector3(0f, 0.56f, 4.5f);
 
                 if (handIK != null)
                 {
@@ -755,13 +816,68 @@ namespace CityCourier.Editor
             hud.QuestManager = questMgr;
             hud.AudioDirector = audioDir;
 
+            AuditSceneGeometry(townRoot);
+
             EditorSceneManager.SaveScene(scene, ScenePath);
             RegisterSceneInBuildSettings(ScenePath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log($"[WitchAcropolisSceneBuilder] Built v4 Unified 2K-PBR Tiered Hillside & River Metropolis at {ScenePath}!");
+            Debug.Log($"[WitchAcropolisSceneBuilder] Built v5 Commercial-Polish Unified 2K-PBR Hillside & River Metropolis at {ScenePath}!");
 
             CaptureUnifiedHillsideShowcase(cam, playerRoot.transform, heroAnimator, animClips);
+        }
+
+        private static void AuditSceneGeometry(Transform townRoot)
+        {
+            int buildingCount = 0;
+            int floatingBuildings = 0;
+            int plazaBuildingOverlaps = 0;
+            var buildingRects = new List<(string name, Bounds b)>();
+            var plazaRects = new List<(string name, Bounds b)>();
+
+            foreach (Transform t in townRoot.GetComponentsInChildren<Transform>(true))
+            {
+                string n = t.name;
+                if (n.StartsWith("PF_DP_House_") || n.StartsWith("PF_DP_ClockTower_") || n.StartsWith("PF_DP_BoilerFactory_"))
+                {
+                    var rends = t.GetComponentsInChildren<Renderer>(true);
+                    if (rends.Length == 0) continue;
+                    Bounds wb = rends[0].bounds;
+                    for (int i = 1; i < rends.Length; i++) wb.Encapsulate(rends[i].bounds);
+                    buildingCount++;
+                    buildingRects.Add((n, wb));
+                    float groundAtCenter = EvaluateTerrainHeight(t.position.x, t.position.z);
+                    if (wb.min.y > groundAtCenter + 0.55f)
+                    {
+                        floatingBuildings++;
+                        Debug.LogWarning($"[GeometryAudit] Floating building detected: {n} at {t.position}, minY={wb.min.y:F2}, terrainY={groundAtCenter:F2}");
+                    }
+                }
+                else if (n.StartsWith("PF_DP_CobblePlaza_"))
+                {
+                    var rends = t.GetComponentsInChildren<Renderer>(true);
+                    if (rends.Length == 0) continue;
+                    Bounds pb = rends[0].bounds;
+                    for (int i = 1; i < rends.Length; i++) pb.Encapsulate(rends[i].bounds);
+                    plazaRects.Add((n, pb));
+                }
+            }
+
+            foreach (var p in plazaRects)
+            {
+                foreach (var b in buildingRects)
+                {
+                    if (Mathf.Abs(p.b.center.y - b.b.min.y) > 2.0f) continue;
+                    bool xOverlap = p.b.min.x + 0.25f < b.b.max.x && p.b.max.x - 0.25f > b.b.min.x;
+                    bool zOverlap = p.b.min.z + 0.25f < b.b.max.z && p.b.max.z - 0.25f > b.b.min.z;
+                    if (xOverlap && zOverlap)
+                    {
+                        plazaBuildingOverlaps++;
+                        Debug.LogWarning($"[GeometryAudit] Plaza-Building overlap: {p.name} at {p.b.center} intersects {b.name} at {b.b.center}");
+                    }
+                }
+            }
+            Debug.Log($"[GeometryAudit] Checked {buildingCount} buildings & {plazaRects.Count} plaza medallions: floatingBuildings={floatingBuildings}, plazaBuildingOverlaps={plazaBuildingOverlaps}");
         }
 
         // =========================================================================
@@ -775,48 +891,67 @@ namespace CityCourier.Editor
 
         private static float EvaluateTerrainHeight(float x, float z)
         {
-            // 1. Base City Elevation Tiers (smoothly stepped behind stone retaining walls & staircases!)
+            // 1. Base City Elevation Tiers — transitions occur TIGHTLY INSIDE each 2.93m-thick Retaining Wall
+            //    so the flat terrace deck sits flush with the top stone cap (ZERO ditches behind walls & ZERO exposed cliffs!)
             float h = 0f;
 
-            // Tier 1 West Clocktower & Atelier Hilltop (Y = +4.0m for x <= -33, z in -48..+48)
-            float westMask = SmoothStep01(-30.5f, -34.0f, x) * SmoothStep01(51f, 45f, z);
+            // Tier 1 West Clocktower & Atelier Hilltop (Y = +4.0m tucked strictly behind stone walls X=-32, Z=48, Z=-44)
+            float westMask = SmoothStep01(-32.0f, -33.4f, x)
+                           * SmoothStep01(48.0f, 46.6f, z)
+                           * SmoothStep01(-44.0f, -42.6f, z);
             h = Mathf.Max(h, 4.0f * westMask);
 
-            // Tier 1 North Mid-Hill Riverview Terrace (Y = +4.0m for z >= 101)
-            float northT1 = SmoothStep01(98.5f, 102.0f, z);
+            // Tier 1 North Mid-Hill Riverview Terrace (Y = +4.0m tucked strictly behind walls Z=100, X=-72, X=+72)
+            float northT1 = SmoothStep01(100.0f, 101.4f, z)
+                          * SmoothStep01(-72.0f, -70.6f, x)
+                          * SmoothStep01(72.0f, 70.6f, x);
             h = Mathf.Max(h, 4.0f * northT1);
 
-            // Tier 2 Upper Acropolis Grand Citadel Hilltop (Y = +8.0m for z >= 129)
-            float northT2 = SmoothStep01(126.5f, 130.5f, z);
+            // Tier 2 Upper Acropolis Grand Citadel Hilltop (Y = +8.0m tucked strictly inside 4 walls Z=128..172, X=-48..+48)
+            float northT2 = SmoothStep01(128.0f, 129.4f, z)
+                          * SmoothStep01(-48.0f, -46.6f, x)
+                          * SmoothStep01(48.0f, 46.6f, x)
+                          * SmoothStep01(172.0f, 170.6f, z);
             h = Mathf.Max(h, 8.0f * northT2);
 
-            // Tier 1 East Boiler Ridge (Y = +4.0m for x >= 68, z <= 48)
-            float eastMask = SmoothStep01(66.5f, 70.0f, x) * SmoothStep01(51f, 45f, z);
+            // Tier 1 East Boiler Ridge (Y = +4.0m tucked strictly behind walls X=68, Z=48, Z=-44)
+            float eastMask = SmoothStep01(68.0f, 69.4f, x)
+                           * SmoothStep01(48.0f, 46.6f, z)
+                           * SmoothStep01(-44.0f, -42.6f, z);
             h = Mathf.Max(h, 4.0f * eastMask);
 
             // 2. Natural Organic Rolling Twilight Hills framing the entire outer valley perimeter!
-            //    Smoothly open up the river valley corridor (Z = 50..86) outside the city so there is ZERO cliff-cut notch!
-            float outerX = Mathf.Max(0f, Mathf.Abs(x) - 82f);
-            float outerN = Mathf.Max(0f, z - 166f);
-            float outerS = Mathf.Max(0f, -48f - z);
+            //    Starts cleanly right outside the side retaining walls (|x| > 72, z > 172, z < -46) so hills hug the bastions!
+            float outerX = Mathf.Max(0f, Mathf.Abs(x) - 73f);
+            float outerN = Mathf.Max(0f, z - 172f);
+            float outerS = Mathf.Max(0f, -46f - z);
             float outerDist = Mathf.Sqrt(outerX * outerX + outerN * outerN + outerS * outerS);
             if (outerDist > 0.01f)
             {
-                float hillFactor = SmoothStep01(0f, 85f, outerDist);
+                float hillFactor = SmoothStep01(0f, 82f, outerDist);
                 float undulation = 0.65f + 0.35f * Mathf.Sin(x * 0.042f + 0.7f) * Mathf.Cos(z * 0.038f - 0.5f)
                                  + 0.18f * Mathf.Sin((x + z) * 0.07f);
-                // Smoothly taper outer valley walls down into a broad river valley pass!
+                // Smoothly open up the river valley pass (Z = 42..94) outside the city!
                 float riverCorridor = SmoothStep01(34f, 54f, z) * SmoothStep01(104f, 82f, z);
                 float valleyAtten = 1f - 0.92f * riverCorridor;
+                // Smooth base elevation rising gently from 4m behind side walls up to +24m rolling hills
                 h += hillFactor * 22.0f * undulation * valleyAtten;
             }
 
-            // 3. Carve Deep Shimmering Grand River Valley (Z = 54..82) & East Canal (X = 42..58, Z < 55)!
-            //    Steep stone-quay banks inside the city, organically sloping natural riverbanks outside!
-            float bankSpread = Mathf.Lerp(2.4f, 16.0f, SmoothStep01(78f, 118f, Mathf.Abs(x)));
+            // 3. Depress terrain gently (-0.28m) strictly beneath Main Boulevard CobbleRoad_8m (|x| < 5.0)
+            //    so there is ZERO coplanar Road-vs-Terrain Z-fighting anywhere along the boulevard!
+            bool onMainRoadZ = (z >= -48f && z <= 52f) || (z >= 83f && z <= 96f);
+            if (onMainRoadZ && h < 0.25f)
+            {
+                float roadMask = 1f - SmoothStep01(4.7f, 5.6f, Mathf.Abs(x));
+                h -= 0.28f * roadMask;
+            }
+
+            // 4. Carve Deep Shimmering Grand River Valley (Z = 54..82) & East Canal (X = 42..58, Z < 54)!
+            float bankSpread = Mathf.Lerp(1.6f, 16.0f, SmoothStep01(78f, 118f, Mathf.Abs(x)));
             float riverDepth = SmoothStep01(54.0f - bankSpread * 0.5f, 54.0f + bankSpread * 0.5f, z)
                              * SmoothStep01(82.0f + bankSpread * 0.5f, 82.0f - bankSpread * 0.5f, z);
-            float canalDepth = SmoothStep01(40.8f, 43.2f, x) * SmoothStep01(59.2f, 56.8f, x) * SmoothStep01(56f, 52f, z);
+            float canalDepth = SmoothStep01(41.2f, 42.8f, x) * SmoothStep01(58.8f, 57.2f, x) * SmoothStep01(55.5f, 52.5f, z);
             float waterCarve = Mathf.Max(riverDepth, canalDepth);
             if (waterCarve > 0.001f)
                 h = Mathf.Lerp(h, -5.8f, waterCarve);
@@ -824,9 +959,12 @@ namespace CityCourier.Editor
             return h;
         }
 
+        private static Mesh _terrainMainMeshAsset;
+
         private static void BuildSculptedHillsideTerrain(Transform parent, Material terrainMat)
         {
-            const int N = 160;
+            // High-resolution 240x240 sculpted valley mesh (1.66m vertex precision!) for razor-tight retaining-wall fit!
+            const int N = 240;
             const float minX = -200f, maxX = 200f;
             const float minZ = -130f, maxZ = 250f;
 
@@ -884,6 +1022,7 @@ namespace CityCourier.Editor
             if (AssetDatabase.LoadAssetAtPath<Mesh>(meshPath) != null)
                 AssetDatabase.DeleteAsset(meshPath);
             AssetDatabase.CreateAsset(mesh, meshPath);
+            _terrainMainMeshAsset = mesh;
 
             var go = new GameObject("Acropolis_SculptedHillsideTerrain");
             go.transform.SetParent(parent, false);
@@ -932,12 +1071,20 @@ namespace CityCourier.Editor
             cam.fieldOfView = 60f;
             RenderShot(cam, new Vector3(76f, 54f, -16f), new Vector3(-6f, 7f, 82f), Path.Combine(outDir, "v4_04_unified_hillside_panorama.png"));
 
+            // Shot 5 (Diagnostic — replicates User Screenshot 4): Low-Angle Under East Canal Viaduct verifying deep stone piers & masonry quay walls!
+            cam.fieldOfView = 60f;
+            RenderShot(cam, new Vector3(50f, -1.5f, 18f), new Vector3(50f, -0.5f, 48f), Path.Combine(outDir, "v5_05_under_viaduct_canal_piers.png"));
+
+            // Shot 6 (Diagnostic — replicates User Screenshots 1-3): North Terrace Wall, Bastion Corner & Zero-Z-Fight Cobblestone Deck!
+            cam.fieldOfView = 58f;
+            RenderShot(cam, new Vector3(-84f, 14f, 108f), new Vector3(-42f, 5.0f, 114f), Path.Combine(outDir, "v5_06_terrace_sidewall_and_plaza.png"));
+
             player.position = origPlayerPos;
             player.rotation = origPlayerRot;
             cam.transform.position = origCamPos;
             cam.transform.rotation = origCamRot;
             cam.fieldOfView = origFov;
-            Debug.Log($"[WitchAcropolisSceneBuilder] Saved 4 v4 Unified Hillside Metropolis URP screenshots to {outDir}");
+            Debug.Log($"[WitchAcropolisSceneBuilder] Saved 6 v5 Unified Hillside Metropolis URP screenshots to {outDir}");
         }
 
         private static void RenderShot(Camera cam, Vector3 camPos, Vector3 lookTarget, string pngPath)
@@ -1078,9 +1225,9 @@ namespace CityCourier.Editor
             if (mat.HasProperty("_FresnelPower")) mat.SetFloat("_FresnelPower", 2.6f);
             if (mat.HasProperty("_DeepColor")) mat.SetColor("_DeepColor", new Color(0.055f, 0.138f, 0.225f, 0.96f));
             if (mat.HasProperty("_ShallowColor")) mat.SetColor("_ShallowColor", new Color(0.115f, 0.275f, 0.345f, 0.88f));
-            if (mat.HasProperty("_SkyHorizonColor")) mat.SetColor("_SkyHorizonColor", new Color(0.76f, 0.44f, 0.32f, 1f));
-            if (mat.HasProperty("_SkyMidColor")) mat.SetColor("_SkyMidColor", new Color(0.30f, 0.24f, 0.44f, 1f));
-            if (mat.HasProperty("_SkyZenithColor")) mat.SetColor("_SkyZenithColor", new Color(0.11f, 0.16f, 0.30f, 1f));
+            if (mat.HasProperty("_SkyHorizonColor")) mat.SetColor("_SkyHorizonColor", new Color(0.58f, 0.36f, 0.36f, 1f));
+            if (mat.HasProperty("_SkyMidColor")) mat.SetColor("_SkyMidColor", new Color(0.24f, 0.22f, 0.40f, 1f));
+            if (mat.HasProperty("_SkyZenithColor")) mat.SetColor("_SkyZenithColor", new Color(0.09f, 0.15f, 0.28f, 1f));
             if (mat.HasProperty("_LampReflColor")) mat.SetColor("_LampReflColor", new Color(1.0f, 0.72f, 0.34f, 1f));
             if (mat.HasProperty("_FlowSpeed")) mat.SetVector("_FlowSpeed", new Vector4(0.032f, 0.006f, -0.016f, 0.022f));
             EditorUtility.SetDirty(mat);
@@ -1120,14 +1267,73 @@ namespace CityCourier.Editor
             mover.Speed = speed;
         }
 
-        private static void CreateQuayBorder(Transform parent, string name, Vector3 pos, Vector3 scale, Material mat)
+        private static GameObject CreateQuayBorder(Transform parent, string name, Vector3 pos, Vector3 size, Material mat)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = name;
+            // Generate a persistent world-meter UV-mapped stone masonry box mesh (0.25 UV/m matching all 2K PBR Dieselpunk prefabs, ZERO stretched bricks!)
+            var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
-            go.transform.localScale = scale;
-            if (mat != null) go.GetComponent<Renderer>().sharedMaterial = mat;
+
+            float hx = size.x * 0.5f, hy = size.y * 0.5f, hz = size.z * 0.5f;
+            const float uvS = 0.25f;
+            var verts = new Vector3[]
+            {
+                // +Z (North)
+                new Vector3(-hx,-hy, hz), new Vector3( hx,-hy, hz), new Vector3( hx, hy, hz), new Vector3(-hx, hy, hz),
+                // -Z (South)
+                new Vector3( hx,-hy,-hz), new Vector3(-hx,-hy,-hz), new Vector3(-hx, hy,-hz), new Vector3( hx, hy,-hz),
+                // +X (East)
+                new Vector3( hx,-hy, hz), new Vector3( hx,-hy,-hz), new Vector3( hx, hy,-hz), new Vector3( hx, hy, hz),
+                // -X (West)
+                new Vector3(-hx,-hy,-hz), new Vector3(-hx,-hy, hz), new Vector3(-hx, hy, hz), new Vector3(-hx, hy,-hz),
+                // +Y (Top)
+                new Vector3(-hx, hy, hz), new Vector3( hx, hy, hz), new Vector3( hx, hy,-hz), new Vector3(-hx, hy,-hz),
+                // -Y (Bottom)
+                new Vector3(-hx,-hy,-hz), new Vector3( hx,-hy,-hz), new Vector3( hx,-hy, hz), new Vector3(-hx,-hy, hz),
+            };
+            var norms = new Vector3[]
+            {
+                Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward,
+                Vector3.back,    Vector3.back,    Vector3.back,    Vector3.back,
+                Vector3.right,   Vector3.right,   Vector3.right,   Vector3.right,
+                Vector3.left,    Vector3.left,    Vector3.left,    Vector3.left,
+                Vector3.up,      Vector3.up,      Vector3.up,      Vector3.up,
+                Vector3.down,    Vector3.down,    Vector3.down,    Vector3.down,
+            };
+            var uvs = new Vector2[]
+            {
+                new Vector2(0,0), new Vector2(size.x*uvS,0), new Vector2(size.x*uvS,size.y*uvS), new Vector2(0,size.y*uvS),
+                new Vector2(0,0), new Vector2(size.x*uvS,0), new Vector2(size.x*uvS,size.y*uvS), new Vector2(0,size.y*uvS),
+                new Vector2(0,0), new Vector2(size.z*uvS,0), new Vector2(size.z*uvS,size.y*uvS), new Vector2(0,size.y*uvS),
+                new Vector2(0,0), new Vector2(size.z*uvS,0), new Vector2(size.z*uvS,size.y*uvS), new Vector2(0,size.y*uvS),
+                new Vector2(0,0), new Vector2(size.x*uvS,0), new Vector2(size.x*uvS,size.z*uvS), new Vector2(0,size.z*uvS),
+                new Vector2(0,0), new Vector2(size.x*uvS,0), new Vector2(size.x*uvS,size.z*uvS), new Vector2(0,size.z*uvS),
+            };
+            var tris = new int[36];
+            for (int f = 0; f < 6; f++)
+            {
+                int vi = f * 4;
+                int ti = f * 6;
+                tris[ti] = vi; tris[ti + 1] = vi + 1; tris[ti + 2] = vi + 2;
+                tris[ti + 3] = vi; tris[ti + 4] = vi + 2; tris[ti + 5] = vi + 3;
+            }
+            var mesh = new Mesh { name = $"MS_{name}" };
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            if (_terrainMainMeshAsset != null)
+                AssetDatabase.AddObjectToAsset(mesh, _terrainMainMeshAsset);
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            if (mat != null) mr.sharedMaterial = mat;
+            var bc = go.AddComponent<BoxCollider>();
+            bc.size = size;
+            return go;
         }
 
         private static void CreateWaterPlane(Transform parent, string name, Vector3 pos, Vector3 scale, Material waterMat)
@@ -1483,7 +1689,7 @@ namespace CityCourier.Editor
             else mat.shader = sh;
             if (mat.HasProperty("_MainColor")) mat.SetColor("_MainColor", ParseHex("#55D4FF"));
             if (mat.HasProperty("_SecondaryColor")) mat.SetColor("_SecondaryColor", ParseHex("#B8F2FF"));
-            if (mat.HasProperty("_Opacity")) mat.SetFloat("_Opacity", 0.14f);
+            if (mat.HasProperty("_Opacity")) mat.SetFloat("_Opacity", 0.08f);
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -1497,7 +1703,7 @@ namespace CityCourier.Editor
             else mat.shader = sh;
             if (mat.HasProperty("_MainColor")) mat.SetColor("_MainColor", ParseHex("#FFCC55"));
             if (mat.HasProperty("_SecondaryColor")) mat.SetColor("_SecondaryColor", ParseHex("#FFE89C"));
-            if (mat.HasProperty("_Opacity")) mat.SetFloat("_Opacity", 0.18f);
+            if (mat.HasProperty("_Opacity")) mat.SetFloat("_Opacity", 0.11f);
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -1673,8 +1879,8 @@ namespace CityCourier.Editor
             var pillar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             pillar.name = "QuestLightBeam";
             pillar.transform.SetParent(go.transform, false);
-            pillar.transform.localPosition = new Vector3(0f, 6.5f, 0f);
-            pillar.transform.localScale = new Vector3(0.36f, 6.5f, 0.36f);
+            pillar.transform.localPosition = new Vector3(0f, 3.6f, 0f);
+            pillar.transform.localScale = new Vector3(0.20f, 3.6f, 0.20f);
             Object.DestroyImmediate(pillar.GetComponent<Collider>());
             pillar.GetComponent<Renderer>().sharedMaterial = beaconMat;
 

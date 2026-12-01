@@ -487,6 +487,16 @@ namespace WitchCourier
                 stepDistanceAccum = 1.1f;
             }
 
+            // Magic Broom Automatic Water-Surface Rescue Hover: skims gracefully above the -3.25m Grand River & Canal!
+            if (transform.position.y < -2.45f)
+            {
+                if (!IsBroomFlying) StartBroomFlight();
+                float lift = (-2.45f - transform.position.y);
+                if (lift > 0.001f) cc.Move(Vector3.up * lift);
+                vertVel = Mathf.Max(vertVel, 2.0f);
+                IsGrounded = false;
+            }
+
             UpdateState(walkHeld, sprintHeld);
 
             // Safe respawn if ever falling off world bounds
