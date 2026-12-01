@@ -45,8 +45,22 @@ namespace CityCourier.Tests
             Assert.IsNotNull(boat, "FloatingRiverBoat missing on Grand River");
             Assert.IsNotNull(hud, "WitchGenshinHUD missing");
             Assert.AreEqual(10, quest.TotalCount, "Expected 10 Acropolis Metropolis delivery parcels");
-            Assert.IsTrue(audioDir.BgmTracks != null && audioDir.BgmTracks.Length == 4 && audioDir.BgmTracks[0] != null,
-                "All 4 orchestral BGM tracks must be wired");
+            Assert.IsTrue(audioDir.BgmTracks != null && audioDir.BgmTracks.Length == 4,
+                "All 4 European fantasy BGM tracks must be wired");
+            for (int bi = 0; bi < 4; bi++)
+            {
+                Assert.IsNotNull(audioDir.BgmTracks[bi], $"BGM track {bi} is missing!");
+                Assert.IsFalse(audioDir.BgmTracks[bi].name.Contains("_DP_"), $"Old Dieselpunk WAV track still wired: {audioDir.BgmTracks[bi].name}");
+            }
+            Assert.IsNotNull(audioDir.RainAmbienceLoop, "Twilight river breeze ambience missing");
+            Assert.IsFalse(audioDir.RainAmbienceLoop.name.Contains("_DP_"), "Old RainyLondon WAV ambience still wired!");
+            Assert.IsNotNull(audioDir.BroomMountClip, "BroomMount OGG SFX missing");
+            Assert.IsNotNull(audioDir.ParcelHarpClip, "ParcelCollect OGG SFX missing");
+            Assert.IsNotNull(audioDir.GoalFanfareClip, "QuestComplete OGG SFX missing");
+            Assert.IsNotNull(train.WhistleClip, "Train whistle OGG missing");
+            Assert.IsNotNull(tram.BellClip, "Tram bell OGG missing");
+            Assert.IsFalse(train.WhistleClip.name.Contains("_DP_"), "Old Train WAV still wired!");
+            Assert.IsFalse(tram.BellClip.name.Contains("_DP_"), "Old Tram WAV still wired!");
 
             player.UseTestOverride = true;
 
@@ -151,6 +165,8 @@ namespace CityCourier.Tests
             yield return null;
             yield return null;
             Assert.IsTrue(player.IsBroomFlying, "[F] key should mount Magic Broom cleanly");
+            yield return null;
+            Assert.AreEqual(1, audioDir.CurrentTrackIndex, "Broom flight should dynamically crossfade to Track 1 (Whistling Winds)!");
 
             for (int i = 0; i < 26; i++)
             {
@@ -233,6 +249,50 @@ namespace CityCourier.Tests
                 Assert.AreEqual(expectedY[t], player.transform.position.y, 0.35f, $"Unexpected ground height on Hillside Tier {t}");
             }
             Debug.Log("[PlayModeTest] All 3 Hillside Elevation Tiers (0m / +4m / +8m) verified solid & walkable!");
+
+            // =========================================================================
+            // 5B. REAL WALK-UP-STAIRS VERIFICATION (TIER 0 -> +4m AND TIER 1 -> +8m!)
+            // =========================================================================
+            // Test 1: Walk straight up North Central Staircase (Z=92.5 -> Z=103.5, Y=0 -> Y=+4.0m)
+            player.TeleportTo(new Vector3(0f, 0.08f, 92.5f), 0f);
+            camCtrl.SetLook(0f, 14f, 4.4f);
+            player.TestSprint = false;
+            player.TestMoveInput = new Vector2(0f, 1f);
+            for (int k = 0; k < 115; k++)
+            {
+                yield return new WaitForFixedUpdate();
+                if (k == 52)
+                {
+                    CapturePlayModeFrame(cam, "playmode_v7_walk_up_stairs.png");
+                }
+            }
+            player.TestMoveInput = Vector2.zero;
+            for (int k = 0; k < 6; k++) yield return new WaitForFixedUpdate();
+            Debug.Log($"[PlayModeTest] Walk-Up North Central Staircase end pos={player.transform.position}, grounded={player.IsGrounded}");
+            Assert.GreaterOrEqual(player.transform.position.y, 3.85f, $"North Central Staircase blocked or unclimbable! endPos={player.transform.position}");
+            Assert.GreaterOrEqual(player.transform.position.z, 102.0f, $"Witch stopped before reaching North Terrace top! endPos={player.transform.position}");
+
+            // Test 2: Walk straight up Twin Citadel Left Staircase (Z=120.5 -> Z=131.5, Y=+4.0 -> Y=+8.0m)
+            player.TeleportTo(new Vector3(-8f, 4.08f, 120.5f), 0f);
+            camCtrl.SetLook(0f, 14f, 4.4f);
+            player.TestMoveInput = new Vector2(0f, 1f);
+            for (int k = 0; k < 115; k++) yield return new WaitForFixedUpdate();
+            player.TestMoveInput = Vector2.zero;
+            for (int k = 0; k < 6; k++) yield return new WaitForFixedUpdate();
+            Debug.Log($"[PlayModeTest] Walk-Up Citadel Left Staircase end pos={player.transform.position}, grounded={player.IsGrounded}");
+            Assert.GreaterOrEqual(player.transform.position.y, 7.85f, $"Citadel Left Staircase blocked or unclimbable! endPos={player.transform.position}");
+            Assert.GreaterOrEqual(player.transform.position.z, 130.0f, $"Witch stopped before reaching Upper Citadel top! endPos={player.transform.position}");
+
+            // Test 3: Walk straight up East Boiler Ridge North Staircase (X=60.5 -> X=71.5, Z=16.0, Y=0 -> Y=+4.0m)
+            player.TeleportTo(new Vector3(60.5f, 0.08f, 16.0f), 90f);
+            camCtrl.SetLook(90f, 14f, 4.4f);
+            player.TestMoveInput = new Vector2(0f, 1f);
+            for (int k = 0; k < 115; k++) yield return new WaitForFixedUpdate();
+            player.TestMoveInput = Vector2.zero;
+            for (int k = 0; k < 6; k++) yield return new WaitForFixedUpdate();
+            Debug.Log($"[PlayModeTest] Walk-Up East Ridge Staircase end pos={player.transform.position}, grounded={player.IsGrounded}");
+            Assert.GreaterOrEqual(player.transform.position.y, 3.85f, $"East Boiler Ridge Staircase blocked or unclimbable! endPos={player.transform.position}");
+            Assert.GreaterOrEqual(player.transform.position.x, 70.0f, $"Witch stopped before reaching East Ridge top! endPos={player.transform.position}");
 
             // =========================================================================
             // 6. AUTOMATIC WATER-SURFACE MAGIC BROOM RESCUE VERIFICATION

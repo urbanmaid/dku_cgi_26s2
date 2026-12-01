@@ -32,7 +32,7 @@ namespace CityCourier.Editor
         private const string DpMatDir = "Assets/Art/Dieselpunk/Materials";
         private const string DpExpModelDir = "Assets/Art/Dieselpunk/Models/Expansion";
         private const string PolyHavenDir = "Assets/Art/Dieselpunk/CC0_PolyHaven/Models";
-        private const string AudioDir = "Assets/Audio/Dieselpunk";
+        private const string AudioDir = "Assets/Audio/WitchCourier";
         private const string VolumeProfilePath = "Assets/Settings/WitchAcropolisVolumeProfile.asset";
         private const string AnimatorControllerPath = "Assets/Art/WitchCourier/AC_WitchCourier_Humanoid.controller";
 
@@ -254,12 +254,13 @@ namespace CityCourier.Editor
             var westHillRoot = new GameObject("02_Tier1_WestClocktowerHill_4m").transform;
             westHillRoot.SetParent(townRoot, false);
 
-            // East Front Wall (X = -32, yaw=90 facing East)
-            for (int z = -40; z <= 44; z += 8)
+            // East Front Wall (X = -32, yaw=90 facing East — mod-8 aligned & distance-checked so EVERY staircase is 100% open!)
+            for (int z = -40; z <= 40; z += 8)
             {
-                if (z == 8 || z == -16) continue; // Openings for 2 Grand Walkable Stone Staircases!
+                if (Mathf.Abs(z - 8f) < 4.5f || Mathf.Abs(z + 16f) < 4.5f) continue; // Openings for 2 Grand Walkable Stone Staircases!
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", westHillRoot, new Vector3(-32.0f, 0f, z), 90f);
             }
+            CreateQuayBorder(westHillRoot, "WestHill_NorthCornerPlug", new Vector3(-32.0f, 2.05f, 45.5f), new Vector3(2.8f, 4.2f, 4.2f), stoneMat);
             // North Riverfront Return Wall (Z = 48, yaw=0 facing North over the Grand River!)
             for (int x = -36; x >= -84; x -= 8)
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", westHillRoot, new Vector3(x, 0f, 48.0f), 0f);
@@ -267,9 +268,9 @@ namespace CityCourier.Editor
             for (int x = -36; x >= -84; x -= 8)
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", westHillRoot, new Vector3(x, 0f, -44.0f), 180f);
 
-            // 2 Walkable Grand Stone Staircases climbing West (-X) from Y=0 -> Y=+4.0m!
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", westHillRoot, new Vector3(-29.8f, 0f, 8.0f), 90f);
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", westHillRoot, new Vector3(-29.8f, 0f, -16.0f), 90f);
+            // 2 Walkable Grand Stone Staircases climbing West (-X) from Y=0 -> Y=+4.00m (exact 4.0m tread match + flush landing!)
+            PlaceStaircaseWithJambs(westHillRoot, "WestStair_N", 90f, new Vector3(-32.0f, 0f, 8.0f), Vector3.left, false, stoneMat, cobbleMat);
+            PlaceStaircaseWithJambs(westHillRoot, "WestStair_S", 90f, new Vector3(-32.0f, 0f, -16.0f), Vector3.left, false, stoneMat, cobbleMat);
 
             // Clean Continuous 2K PBR Cobblestone Terrain Deck (ZERO overlapping Plaza Z-fighting!) + Gothic Buildings cleanly inset!
             var workshop = PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", westHillRoot, new Vector3(-48f, 4.0f, 6.0f), 90f, addClimbCollider: true);
@@ -306,22 +307,24 @@ namespace CityCourier.Editor
             var northTier1 = new GameObject("03_Tier1_NorthMidHillTerrace_4m").transform;
             northTier1.SetParent(townRoot, false);
 
-            // South Front Wall (Z = 100, yaw=180 facing South over the river!)
-            for (int x = -68; x <= 68; x += 8)
+            // South Front Wall (Z = 100, yaw=180 facing South over the river — mod-8 aligned so ALL 3 staircases are 100% open!)
+            for (int x = -64; x <= 64; x += 8)
             {
-                if (x == 0 || x == -24 || x == 24) continue; // Openings for 3 Grand Walkable Staircases!
+                if (Mathf.Abs(x) < 4.5f || Mathf.Abs(x + 24f) < 4.5f || Mathf.Abs(x - 24f) < 4.5f) continue; // Openings for 3 Grand Walkable Staircases!
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier1, new Vector3(x, 0f, 100.0f), 180f);
             }
+            CreateQuayBorder(northTier1, "NorthT1_WestCornerPlug", new Vector3(-69.5f, 2.05f, 100.0f), new Vector3(4.2f, 4.2f, 2.8f), stoneMat);
+            CreateQuayBorder(northTier1, "NorthT1_EastCornerPlug", new Vector3(69.5f, 2.05f, 100.0f), new Vector3(4.2f, 4.2f, 2.8f), stoneMat);
             // West & East Side Return Bastion Walls (X = -72 facing West -90, X = +72 facing East +90) -> ELIMINATES Screenshot 2 cliff!
             for (int z = 104; z <= 168; z += 8)
             {
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier1, new Vector3(-72.0f, 0f, z), -90f);
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier1, new Vector3(72.0f, 0f, z), 90f);
             }
-            // 3 Grand Walkable Stone Staircases climbing North (+Z) from Riverfront (Y=0) -> Mid-Hill Terrace (Y=+4m)!
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(0f, 0f, 97.8f), 180f);
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(-24f, 0f, 97.8f), 180f);
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(24f, 0f, 97.8f), 180f);
+            // 3 Grand Walkable Stone Staircases climbing North (+Z) from Riverfront (Y=0) -> Mid-Hill Terrace (Y=+4.00m) with exact 4.0m height & flush landing!
+            PlaceStaircaseWithJambs(northTier1, "NorthT1Stair_C", 180f, new Vector3(0f, 0f, 100.0f), Vector3.forward, true, stoneMat, cobbleMat);
+            PlaceStaircaseWithJambs(northTier1, "NorthT1Stair_W", 180f, new Vector3(-24f, 0f, 100.0f), Vector3.forward, true, stoneMat, cobbleMat);
+            PlaceStaircaseWithJambs(northTier1, "NorthT1Stair_E", 180f, new Vector3(24f, 0f, 100.0f), Vector3.forward, true, stoneMat, cobbleMat);
 
             // Grand Arch Gate welcoming the Witch at the top of the Central North Staircase!
             PlaceDpPrefab("Buildings/PF_DP_TownArchGate", northTier1, new Vector3(0f, 4.0f, 106.5f), 0f, addClimbCollider: true);
@@ -337,11 +340,18 @@ namespace CityCourier.Editor
             PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", northTier1, new Vector3(50f, 4.0f, 111f), 180f, addClimbCollider: true);
             PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", northTier1, new Vector3(61f, 4.0f, 115f), -155f, addClimbCollider: true);
 
-            // Terrace edge gas lamps cleanly spaced >= 3m inside the retaining wall + trees ONLY in clear open bays!
+            // Terrace edge gas lamps cleanly spaced >= 3m inside the retaining wall (keep Central Staircase x=0 wide open!)
             for (int x = -54; x <= 54; x += 18)
             {
+                if (Mathf.Abs(x) < 5) continue;
                 var nl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", northTier1, new Vector3(x, 4.0f, 103.0f), 180f, addSolidBox: true);
                 if (nl != null) AddWarmPointLight(nl.transform, "NorthTerraceLamp", new Vector3(0f, 4.1f, 0f), ParseHex("#FFB95E"), 7.0f, 18f);
+            }
+            // Twin welcoming gas lamps cleanly flanking the top of the Central North Staircase!
+            foreach (float fx in new[] { -5.2f, 5.2f })
+            {
+                var fl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", northTier1, new Vector3(fx, 4.0f, 103.0f), 180f, addSolidBox: true);
+                if (fl != null) AddWarmPointLight(fl.transform, "NorthStairFlankLamp", new Vector3(0f, 4.1f, 0f), ParseHex("#FFB95E"), 7.0f, 18f);
             }
             // Trees placed strictly with >= 4.5m clearance from retaining walls AND buildings!
             PlaceDpPrefab("Props/PF_DP_StreetTree_Autumn", northTier1, new Vector3(-31f, 4.0f, 105.5f), 25f, addSolidBox: true);
@@ -356,12 +366,14 @@ namespace CityCourier.Editor
             var northTier2 = new GameObject("04_Tier2_UpperAcropolisCitadel_8m").transform;
             northTier2.SetParent(townRoot, false);
 
-            // South Front Wall (Z = 128, yaw=180 facing South)
-            for (int x = -44; x <= 44; x += 8)
+            // South Front Wall (Z = 128, yaw=180 facing South — mod-8 aligned so Twin Citadel Staircases at x=±8 are 100% open!)
+            for (int x = -40; x <= 40; x += 8)
             {
-                if (x == -8 || x == 8) continue; // Twin Grand Staircases ascending from +4m -> +8m!
+                if (Mathf.Abs(x + 8f) < 4.5f || Mathf.Abs(x - 8f) < 4.5f) continue; // Twin Grand Staircases ascending from +4m -> +8m!
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier2, new Vector3(x, 4.0f, 128.0f), 180f);
             }
+            CreateQuayBorder(northTier2, "NorthT2_SWCornerPlug", new Vector3(-45.5f, 6.05f, 128.0f), new Vector3(4.2f, 4.2f, 2.8f), stoneMat);
+            CreateQuayBorder(northTier2, "NorthT2_SECornerPlug", new Vector3(45.5f, 6.05f, 128.0f), new Vector3(4.2f, 4.2f, 2.8f), stoneMat);
             // West & East Side Bastion Walls (X = -48 facing West -90, X = +48 facing East +90)
             for (int z = 132; z <= 168; z += 8)
             {
@@ -369,11 +381,13 @@ namespace CityCourier.Editor
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier2, new Vector3(48.0f, 4.0f, z), 90f);
             }
             // North Back Bastion Wall (Z = 172, yaw=0 facing North into forested hill!)
-            for (int x = -44; x <= 44; x += 8)
+            for (int x = -40; x <= 40; x += 8)
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier2, new Vector3(x, 4.0f, 172.0f), 0f);
+            CreateQuayBorder(northTier2, "NorthT2_NWCornerPlug", new Vector3(-45.5f, 6.05f, 172.0f), new Vector3(4.2f, 4.2f, 2.8f), stoneMat);
+            CreateQuayBorder(northTier2, "NorthT2_NECornerPlug", new Vector3(45.5f, 6.05f, 172.0f), new Vector3(4.2f, 4.2f, 2.8f), stoneMat);
 
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier2, new Vector3(-8f, 4.0f, 125.8f), 180f);
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier2, new Vector3(8f, 4.0f, 125.8f), 180f);
+            PlaceStaircaseWithJambs(northTier2, "NorthT2Stair_L", 180f, new Vector3(-8f, 4.0f, 128.0f), Vector3.forward, true, stoneMat, cobbleMat);
+            PlaceStaircaseWithJambs(northTier2, "NorthT2Stair_R", 180f, new Vector3(8f, 4.0f, 128.0f), Vector3.forward, true, stoneMat, cobbleMat);
 
             // Single Purposeful Centerpiece Plaza Medallion cleanly raised +0.10m under the Hilltop Fountain (ZERO Z-fighting!)
             PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", northTier2, new Vector3(0f, 8.10f, 141f), 0f);
@@ -415,18 +429,20 @@ namespace CityCourier.Editor
             var eastHill = new GameObject("05_Tier1_EastBoilerRidge_4m").transform;
             eastHill.SetParent(townRoot, false);
 
-            for (int z = -40; z <= 44; z += 8)
+            // West Front Wall (X = 68, yaw=-90 facing West — mod-8 aligned so BOTH East Ridge Staircases at z=±16 are 100% open!)
+            for (int z = -40; z <= 40; z += 8)
             {
-                if (z == 12 || z == -20) continue; // Openings for 2 Walkable East Ridge Staircases!
+                if (Mathf.Abs(z - 16f) < 4.5f || Mathf.Abs(z + 16f) < 4.5f) continue; // Openings for 2 Walkable East Ridge Staircases!
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", eastHill, new Vector3(68.0f, 0f, z), -90f);
             }
+            CreateQuayBorder(eastHill, "EastHill_NorthCornerPlug", new Vector3(68.0f, 2.05f, 45.5f), new Vector3(2.8f, 4.2f, 4.2f), stoneMat);
             for (int x = 72; x <= 104; x += 8)
             {
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", eastHill, new Vector3(x, 0f, 48.0f), 0f);
                 PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", eastHill, new Vector3(x, 0f, -44.0f), 180f);
             }
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", eastHill, new Vector3(65.8f, 0f, 12.0f), -90f);
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", eastHill, new Vector3(65.8f, 0f, -20.0f), -90f);
+            PlaceStaircaseWithJambs(eastHill, "EastStair_N", -90f, new Vector3(68.0f, 0f, 16.0f), Vector3.right, false, stoneMat, cobbleMat);
+            PlaceStaircaseWithJambs(eastHill, "EastStair_S", -90f, new Vector3(68.0f, 0f, -16.0f), Vector3.right, false, stoneMat, cobbleMat);
 
             var factory = PlaceDpPrefab("Buildings/PF_DP_BoilerFactory_Hall", eastHill, new Vector3(84f, 4.0f, 14f), 90f, addClimbCollider: true);
             if (factory != null)
@@ -492,7 +508,7 @@ namespace CityCourier.Editor
             var whistleSrc = trainRoot.AddComponent<AudioSource>();
             whistleSrc.spatialBlend = 0.75f; whistleSrc.maxDistance = 95f;
             trainMover.WhistleSource = whistleSrc;
-            trainMover.WhistleClip = LoadAudio("SFX_DP_SteamLocomotive_Whistle.wav");
+            trainMover.WhistleClip = LoadAudio("SFX_Witch_TrainWhistle.ogg");
 
             // Old Tram cruising smoothly from South Boulevard across the Grand River Bridge to North Plaza!
             var tramGo = PlaceDpPrefab("Vehicles/PF_DP_OldTram_Chibitic", railRoot, new Vector3(0f, 0.56f, 5f), 0f);
@@ -508,7 +524,7 @@ namespace CityCourier.Editor
                 var bellSrc = tramGo.AddComponent<AudioSource>();
                 bellSrc.spatialBlend = 0.75f; bellSrc.maxDistance = 60f;
                 tramMover.BellSource = bellSrc;
-                tramMover.BellClip = LoadAudio("SFX_DP_OldTram_BrassBell.wav");
+                tramMover.BellClip = LoadAudio("SFX_Witch_TramBell.ogg");
             }
 
             // =========================================================================
@@ -767,33 +783,43 @@ namespace CityCourier.Editor
 
             questMgr.Player = controller;
 
+            ConfigureWitchAudioImportSettings();
+
             var sysGo = new GameObject("WitchCourier_Systems");
             var audioDir = sysGo.AddComponent<WitchAudioDirector>();
             audioDir.Player = controller;
             audioDir.QuestManager = questMgr;
             audioDir.BgmTracks = new[]
             {
-                LoadAudio("BGM_DP_TownLobby_MagicWaltz_Loop.wav"),
-                LoadAudio("BGM_DP_Parkour_MountainKing_Loop.wav"),
-                LoadAudio("BGM_DP_GothicDistrict_DanseMacabre_Loop.wav"),
-                LoadAudio("BGM_DP_ViaductChase_HungarianDance_Loop.wav"),
+                LoadAudio("BGM_WitchTown_MinstrelTwilight.mp3"),
+                LoadAudio("BGM_WitchFlight_WhistlingWinds.ogg"),
+                LoadAudio("BGM_WitchPlaza_VillageFete.ogg"),
+                LoadAudio("BGM_WitchRiver_TwilightFlow.ogg"),
             };
-            audioDir.RainAmbienceLoop = LoadAudio("AMB_DP_RainyLondonNight_Loop.wav");
+            audioDir.BgmTrackNames = new[]
+            {
+                "Minstrel Twilight Waltz (PeriTune)",
+                "Whistling Winds Flight (PeriTune)",
+                "Village Fete Folk (PeriTune)",
+                "Twilight River Flow (PeriTune)",
+            };
+            audioDir.RainAmbienceLoop = LoadAudio("AMB_Witch_TwilightRiverBreeze.ogg");
             audioDir.FootstepCobbleClips = new[]
             {
-                LoadAudio("SFX_DP_Footstep_Cobble_01.wav"),
-                LoadAudio("SFX_DP_Footstep_Cobble_02.wav"),
-                LoadAudio("SFX_DP_Footstep_Cobble_03.wav"),
+                LoadAudio("SFX_Witch_Step_01.ogg"),
+                LoadAudio("SFX_Witch_Step_02.ogg"),
+                LoadAudio("SFX_Witch_Step_03.ogg"),
             };
-            audioDir.JumpMagicClip = LoadAudio("SFX_DP_Jump_MagicWhoosh.wav");
-            audioDir.LandImpactClip = LoadAudio("SFX_DP_Land_CobbleImpact.wav");
-            audioDir.SlideSteamClip = LoadAudio("SFX_DP_Slide_IronSteam.wav");
-            audioDir.WallRunLatchClip = LoadAudio("SFX_DP_WallRun_Latch.wav");
-            audioDir.DashWhooshClip = LoadAudio("SFX_DP_AirDive_Whoosh.wav");
-            audioDir.GaleBoostClip = LoadAudio("SFX_DP_Jump_MagicWhoosh.wav");
-            audioDir.ParcelHarpClip = LoadAudio("SFX_DP_LetterCollect_MagicHarp.wav");
-            audioDir.BigBenCheckpointClip = LoadAudio("SFX_DP_BigBen_WestminsterChime.wav");
-            audioDir.GoalFanfareClip = LoadAudio("SFX_DP_GoalComplete_Fanfare.wav");
+            audioDir.JumpMagicClip = LoadAudio("SFX_Witch_JumpHop.ogg");
+            audioDir.LandImpactClip = LoadAudio("SFX_Witch_LandSoft.ogg");
+            audioDir.SlideSteamClip = LoadAudio("SFX_Witch_Slide.ogg");
+            audioDir.WallRunLatchClip = LoadAudio("SFX_Witch_Step_02.ogg");
+            audioDir.DashWhooshClip = LoadAudio("SFX_Witch_ArcaneDash.ogg");
+            audioDir.BroomMountClip = LoadAudio("SFX_Witch_BroomMount.ogg");
+            audioDir.GaleBoostClip = LoadAudio("SFX_Witch_BroomMount.ogg");
+            audioDir.ParcelHarpClip = LoadAudio("SFX_Witch_ParcelCollect.ogg");
+            audioDir.BigBenCheckpointClip = LoadAudio("SFX_Witch_ParcelCollect.ogg");
+            audioDir.GoalFanfareClip = LoadAudio("SFX_Witch_QuestComplete.ogg");
 
             var hud = sysGo.AddComponent<WitchGenshinHUD>();
             hud.Player = controller;
@@ -861,7 +887,41 @@ namespace CityCourier.Editor
                     }
                 }
             }
-            Debug.Log($"[GeometryAudit] Checked {buildingCount} buildings & {plazaRects.Count} plaza medallions: floatingBuildings={floatingBuildings}, plazaBuildingOverlaps={plazaBuildingOverlaps}");
+            // Verify ALL 9 Grand Stone Staircases are 100% open & unobstructed from bottom to top!
+            Physics.SyncTransforms();
+            int blockedStaircases = 0;
+            var stairChecks = new (string label, Vector3 foot, Vector3 top, Vector3 lateral)[]
+            {
+                ("WestStair_N",     new Vector3(-26.0f, 1.3f,  8.0f), new Vector3(-34.2f, 5.3f,  8.0f), Vector3.forward),
+                ("WestStair_S",     new Vector3(-26.0f, 1.3f,-16.0f), new Vector3(-34.2f, 5.3f,-16.0f), Vector3.forward),
+                ("NorthT1Stair_C",  new Vector3(  0.0f, 1.3f, 94.0f), new Vector3(  0.0f, 5.3f,102.2f), Vector3.right),
+                ("NorthT1Stair_W",  new Vector3(-24.0f, 1.3f, 94.0f), new Vector3(-24.0f, 5.3f,102.2f), Vector3.right),
+                ("NorthT1Stair_E",  new Vector3( 24.0f, 1.3f, 94.0f), new Vector3( 24.0f, 5.3f,102.2f), Vector3.right),
+                ("NorthT2Stair_L",  new Vector3( -8.0f, 5.3f,122.0f), new Vector3( -8.0f, 9.3f,130.2f), Vector3.right),
+                ("NorthT2Stair_R",  new Vector3(  8.0f, 5.3f,122.0f), new Vector3(  8.0f, 9.3f,130.2f), Vector3.right),
+                ("EastStair_N",     new Vector3( 62.0f, 1.3f, 16.0f), new Vector3( 70.2f, 5.3f, 16.0f), Vector3.forward),
+                ("EastStair_S",     new Vector3( 62.0f, 1.3f,-16.0f), new Vector3( 70.2f, 5.3f,-16.0f), Vector3.forward),
+            };
+            foreach (var sc in stairChecks)
+            {
+                bool blocked = false;
+                foreach (float lat in new[] { -1.6f, 0f, 1.6f })
+                {
+                    Vector3 a = sc.foot + sc.lateral * lat;
+                    Vector3 b = sc.top + sc.lateral * lat;
+                    Vector3 dir = b - a;
+                    float dist = dir.magnitude;
+                    if (Physics.Raycast(a, dir / dist, out var hit, dist))
+                    {
+                        blocked = true;
+                        Debug.LogWarning($"[GeometryAudit] Blocked staircase {sc.label} (lat={lat:F1}): hit '{hit.collider.name}' at {hit.point}");
+                        break;
+                    }
+                }
+                if (blocked) blockedStaircases++;
+            }
+
+            Debug.Log($"[GeometryAudit] Checked {buildingCount} buildings, {plazaRects.Count} plaza medallions & {stairChecks.Length} staircases: floatingBuildings={floatingBuildings}, plazaBuildingOverlaps={plazaBuildingOverlaps}, blockedStaircases={blockedStaircases}");
         }
 
         // =========================================================================
@@ -1068,12 +1128,18 @@ namespace CityCourier.Editor
             RenderShot(cam, new Vector3(50f, -1.0f, 2.0f), new Vector3(50f, 0.4f, 22.0f), Path.Combine(outDir, "v6_01_clean_canal_bridge.png"));
             RenderShot(cam, new Vector3(-28f, 14.5f, 27.5f), new Vector3(18f, 8.8f, 32.0f), Path.Combine(outDir, "v6_02_continuous_viaduct_rails.png"));
 
+            // Shot 8-10 (v7 Diagnostic): Direct front views up ALL formerly blocked staircase tiers verifying 100% open walkable steps!
+            cam.fieldOfView = 58f;
+            RenderShot(cam, new Vector3(0f, 3.1f, 87.0f), new Vector3(0f, 5.2f, 108.0f), Path.Combine(outDir, "v7_01_north_stairs_unblocked.png"));
+            RenderShot(cam, new Vector3(0f, 7.6f, 114.5f), new Vector3(0f, 9.2f, 138.0f), Path.Combine(outDir, "v7_02_citadel_stairs_unblocked.png"));
+            RenderShot(cam, new Vector3(57.2f, 3.2f, 16.0f), new Vector3(74.0f, 5.0f, 16.0f), Path.Combine(outDir, "v7_03_east_ridge_stairs_unblocked.png"));
+
             player.position = origPlayerPos;
             player.rotation = origPlayerRot;
             cam.transform.position = origCamPos;
             cam.transform.rotation = origCamRot;
             cam.fieldOfView = origFov;
-            Debug.Log($"[WitchAcropolisSceneBuilder] Saved 6 v5 Unified Hillside Metropolis URP screenshots to {outDir}");
+            Debug.Log($"[WitchAcropolisSceneBuilder] Saved v7 Unified Hillside Metropolis & Unblocked Staircase URP screenshots to {outDir}");
         }
 
         private static void RenderShot(Camera cam, Vector3 camPos, Vector3 lookTarget, string pngPath)
@@ -2010,6 +2076,73 @@ namespace CityCourier.Editor
             l.intensity = intensity;
             l.range = range;
             l.shadows = LightShadows.None;
+        }
+
+        private static void PlaceStaircaseWithJambs(Transform parent, string tag, float yawDeg,
+            Vector3 wallCenterOnLine, Vector3 climbDir, bool wallRunsAlongX, Material stoneMat, Material cobbleMat)
+        {
+            // SM_DP_StoneStaircase_Wide has 16 treads rising to 3.20m (y=+2.80..+3.20).
+            // Scaling Y by 1.25f makes the top tread meet our +4.00m hillside terrace to the EXACT millimeter (0.25m step rise),
+            // and seating center 1.65m ahead of the wall line puts the top tread flush onto the +4.00m terrace deck!
+            Vector3 stairPos = wallCenterOnLine - climbDir * 1.65f;
+            var stairGo = PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", parent, stairPos, yawDeg);
+            if (stairGo != null)
+                stairGo.transform.localScale = new Vector3(1.0f, 1.25f, 1.0f);
+
+            // Flush stone top landing apron starting EXACTLY at the 16th tread front edge (wall + 1.15m, top at baseY + 4.00m)
+            // so it NEVER protrudes onto step #15 and joins seamlessly onto the flat +4.00m / +8.00m terrace deck!
+            Vector3 landPos = wallCenterOnLine + climbDir * 1.80f + Vector3.up * 3.84f;
+            Vector3 landSize = wallRunsAlongX ? new Vector3(5.20f, 0.32f, 1.30f) : new Vector3(1.30f, 0.32f, 5.20f);
+            CreateQuayBorder(parent, $"{tag}_TopLanding", landPos, landSize, cobbleMat);
+
+            // AAA invisible smooth ramp BoxCollider aligned directly along all 16 step noses (32.0 deg) for butter-smooth zero-jitter stair walking & sprinting!
+            Vector3 pBot = wallCenterOnLine - climbDir * 5.25f;
+            Vector3 pTop = wallCenterOnLine + climbDir * 1.15f + Vector3.up * 4.00f;
+            Vector3 rampFwd = (pTop - pBot).normalized;
+            Quaternion rampRot = Quaternion.LookRotation(rampFwd, Vector3.up);
+            var rampGo = new GameObject($"{tag}_SmoothRampCollider");
+            rampGo.transform.SetParent(parent, false);
+            rampGo.transform.position = (pBot + pTop) * 0.5f - (rampRot * Vector3.up) * 0.12f;
+            rampGo.transform.rotation = rampRot;
+            var rampCol = rampGo.AddComponent<BoxCollider>();
+            rampCol.size = new Vector3(4.74f, 0.24f, Vector3.Distance(pBot, pTop));
+
+            // Seal the 0.94m architectural gap between the 6.12m-wide staircase cheek walls (±3.06m) and the 8.0m retaining wall bay (±4.00m)
+            // using flush 1:1-UV masonry jamb piers + stone coping caps, keeping the full 5.10m central stairway 100% WIDE OPEN!
+            if (wallRunsAlongX)
+            {
+                CreateQuayBorder(parent, $"{tag}_JambL", new Vector3(wallCenterOnLine.x - 3.55f, wallCenterOnLine.y + 2.05f, wallCenterOnLine.z), new Vector3(1.15f, 4.10f, 2.75f), stoneMat);
+                CreateQuayBorder(parent, $"{tag}_JambR", new Vector3(wallCenterOnLine.x + 3.55f, wallCenterOnLine.y + 2.05f, wallCenterOnLine.z), new Vector3(1.15f, 4.10f, 2.75f), stoneMat);
+                CreateQuayBorder(parent, $"{tag}_CapL",  new Vector3(wallCenterOnLine.x - 3.55f, wallCenterOnLine.y + 4.20f, wallCenterOnLine.z), new Vector3(1.32f, 0.24f, 2.95f), cobbleMat);
+                CreateQuayBorder(parent, $"{tag}_CapR",  new Vector3(wallCenterOnLine.x + 3.55f, wallCenterOnLine.y + 4.20f, wallCenterOnLine.z), new Vector3(1.32f, 0.24f, 2.95f), cobbleMat);
+            }
+            else
+            {
+                CreateQuayBorder(parent, $"{tag}_JambS", new Vector3(wallCenterOnLine.x, wallCenterOnLine.y + 2.05f, wallCenterOnLine.z - 3.55f), new Vector3(2.75f, 4.10f, 1.15f), stoneMat);
+                CreateQuayBorder(parent, $"{tag}_JambN", new Vector3(wallCenterOnLine.x, wallCenterOnLine.y + 2.05f, wallCenterOnLine.z + 3.55f), new Vector3(2.75f, 4.10f, 1.15f), stoneMat);
+                CreateQuayBorder(parent, $"{tag}_CapS",  new Vector3(wallCenterOnLine.x, wallCenterOnLine.y + 4.20f, wallCenterOnLine.z - 3.55f), new Vector3(2.95f, 0.24f, 1.32f), cobbleMat);
+                CreateQuayBorder(parent, $"{tag}_CapN",  new Vector3(wallCenterOnLine.x, wallCenterOnLine.y + 4.20f, wallCenterOnLine.z + 3.55f), new Vector3(2.95f, 0.24f, 1.32f), cobbleMat);
+            }
+        }
+
+        private static void ConfigureWitchAudioImportSettings()
+        {
+            if (!AssetDatabase.IsValidFolder(AudioDir)) return;
+            var guids = AssetDatabase.FindAssets("t:AudioClip", new[] { AudioDir });
+            foreach (var guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var imp = AssetImporter.GetAtPath(path) as AudioImporter;
+                if (imp == null) continue;
+                bool isBgmOrAmb = Path.GetFileName(path).StartsWith("BGM_") || Path.GetFileName(path).StartsWith("AMB_");
+                var settings = imp.defaultSampleSettings;
+                settings.loadType = isBgmOrAmb ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
+                settings.compressionFormat = AudioCompressionFormat.Vorbis;
+                settings.quality = isBgmOrAmb ? 0.72f : 0.85f;
+                imp.defaultSampleSettings = settings;
+                imp.loadInBackground = isBgmOrAmb;
+                imp.SaveAndReimport();
+            }
         }
 
         private static AudioClip LoadAudio(string filename)
