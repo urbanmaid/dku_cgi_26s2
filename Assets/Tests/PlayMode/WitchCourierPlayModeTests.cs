@@ -243,6 +243,30 @@ namespace CityCourier.Tests
             Assert.GreaterOrEqual(player.transform.position.y, -2.52f, "Witch must stay safely hovering above water surface!");
             Debug.Log($"[PlayModeTest] Water-Surface Auto Broom Rescue Verified: posY={player.transform.position.y:F2}m");
 
+            // =========================================================================
+            // 7. VERIFY ZERO WIND PILLARS, SLIM TREE COLLIDERS & CUTE GIRLISH FALLING POSE!
+            // =========================================================================
+            Assert.AreEqual(0, Object.FindObjectsByType<ArcaneWindCurrent>(FindObjectsSortMode.None).Length,
+                "All wind current pillars must be removed!");
+
+            // Dismount broom high in the air briefly to verify adorable girlish falling animation & capture live shot!
+            player.TeleportTo(new Vector3(-12f, 16.0f, 62f), 0f);
+            if (player.IsBroomFlying) player.StopAllBroomModes();
+            player.TestMoveInput = Vector2.zero;
+            for (int k = 0; k < 14; k++) yield return new WaitForFixedUpdate();
+            Assert.IsFalse(player.IsGrounded, "Witch should be falling mid-air!");
+            float fallFootSpread = Vector3.Distance(leftFoot.position, rightFoot.position);
+            Debug.Log($"[PlayModeTest] Cute Girlish Falling Pose Check: footSpread={fallFootSpread:F3}m");
+            Assert.Less(fallFootSpread, 0.36f, $"Falling legs too wide/boyish! spread={fallFootSpread:F3}m");
+
+            camCtrl.enabled = false;
+            Vector3 fp = player.transform.position;
+            cam.transform.position = fp + player.transform.forward * 2.15f + player.transform.right * 0.95f + Vector3.up * 0.85f;
+            cam.transform.rotation = Quaternion.LookRotation((fp + Vector3.up * 0.92f - cam.transform.position).normalized, Vector3.up);
+            cam.fieldOfView = 44f;
+            CapturePlayModeFrame(cam, "playmode_v6_cute_fall.png");
+            camCtrl.enabled = true;
+
             player.UseTestOverride = false;
         }
 

@@ -233,20 +233,7 @@ namespace WitchCourier
                 jumpBufferTimer = 0f;
             }
 
-            // Skill [Q]: Arcane Gale Boost (crisp, controlled Genshin Kazuha-style vertical jump!)
-            if (galePressed && ArcaneGaleRemainingCooldown <= 0f)
-            {
-                ArcaneGaleRemainingCooldown = ArcaneGaleCooldown;
-                IsBroomFlying = false;
-                vertVel = ArcaneGaleUpSpeed;
-                IsGrounded = false;
-                coyoteTimer = 0f;
-                jumpSuppressGroundTimer = 0.16f;
-                slideTimer = 0f;
-                if (wishDir.sqrMagnitude > 0.05f)
-                    horizVel = wishDir * SprintSpeed;
-                OnArcaneGaleCast?.Invoke();
-            }
+            // [Q] Arcane Gale jump skill removed per user request (clean jump + dash + free broom flight!)
 
             // Slide [C] or WuWa Dash [Shift / RMB]
             if (!IsBroomFlying)

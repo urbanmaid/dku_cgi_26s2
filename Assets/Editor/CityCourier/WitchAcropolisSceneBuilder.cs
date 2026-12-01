@@ -159,10 +159,12 @@ namespace CityCourier.Editor
             // West & East Vertical Masonry Walls lining the ENTIRE East Canal (X = 41.5 & X = 58.5, Z = -60..+53.5)!
             CreateQuayBorder(terrainRoot, "QuayWall_EastCanalW", new Vector3(41.5f, -3.40f, -3.0f), new Vector3(1.4f, 7.20f, 114.0f), stoneMat);
             CreateQuayBorder(terrainRoot, "QuayWall_EastCanalE", new Vector3(58.5f, -3.40f, -3.0f), new Vector3(1.4f, 7.20f, 114.0f), stoneMat);
-            // Top coping stone rims along every embankment (crisp edge cleanly above terrain Y = 0.0!)
-            CreateQuayBorder(terrainRoot, "QuayCoping_RiverSouthW", new Vector3(-29f, 0.14f, 53.5f), new Vector3(142f, 0.24f, 1.8f), cobbleMat);
+            // Top coping stone rims along every embankment — SPLIT cleanly around the Grand River Bridge roadway (X = -5.8..+5.8) so tram rails NEVER break!
+            CreateQuayBorder(terrainRoot, "QuayCoping_RiverSouthWL", new Vector3(-52.9f, 0.14f, 53.5f), new Vector3(94.2f, 0.24f, 1.8f), cobbleMat);
+            CreateQuayBorder(terrainRoot, "QuayCoping_RiverSouthWR", new Vector3(23.7f, 0.14f, 53.5f), new Vector3(35.8f, 0.24f, 1.8f), cobbleMat);
             CreateQuayBorder(terrainRoot, "QuayCoping_RiverSouthE", new Vector3(92f, 0.14f, 53.5f), new Vector3(68f, 0.24f, 1.8f), cobbleMat);
-            CreateQuayBorder(terrainRoot, "QuayCoping_RiverNorth", new Vector3(0f, 0.14f, 82.5f), new Vector3(240f, 0.24f, 1.8f), cobbleMat);
+            CreateQuayBorder(terrainRoot, "QuayCoping_RiverNorthL", new Vector3(-62.9f, 0.14f, 82.5f), new Vector3(114.2f, 0.24f, 1.8f), cobbleMat);
+            CreateQuayBorder(terrainRoot, "QuayCoping_RiverNorthR", new Vector3(62.9f, 0.14f, 82.5f), new Vector3(114.2f, 0.24f, 1.8f), cobbleMat);
             CreateQuayBorder(terrainRoot, "QuayCoping_CanalW", new Vector3(41.5f, 0.14f, -3.0f), new Vector3(1.8f, 0.24f, 114.0f), cobbleMat);
             CreateQuayBorder(terrainRoot, "QuayCoping_CanalE", new Vector3(58.5f, 0.14f, -3.0f), new Vector3(1.8f, 0.24f, 114.0f), cobbleMat);
 
@@ -196,20 +198,15 @@ namespace CityCourier.Editor
             tier0Root.SetParent(townRoot, false);
 
             for (int z = -44; z <= 48; z += 8)
-            {
                 PlaceDpPrefab("Civil/PF_DP_CobbleRoad_8m", tier0Root, new Vector3(0f, 0f, z), 0f);
-                StripAllColliders(PlaceDpPrefab("Railway/PF_DP_RailwayTrack_10m", tier0Root, new Vector3(0f, 0.02f, z), 0f));
-            }
-            // Tram track crosses the Grand River Bridge right to the base of the North Grand Hilltop Staircase (Z=94)!
-            for (int z = 56; z <= 92; z += 8)
-            {
-                if (z >= 84) PlaceDpPrefab("Civil/PF_DP_CobbleRoad_8m", tier0Root, new Vector3(0f, 0f, z), 0f);
-                StripAllColliders(PlaceDpPrefab("Railway/PF_DP_RailwayTrack_10m", tier0Root, new Vector3(0f, 0.02f, z), 0f));
-            }
+            for (int z = 84; z <= 92; z += 8)
+                PlaceDpPrefab("Civil/PF_DP_CobbleRoad_8m", tier0Root, new Vector3(0f, 0f, z), 0f);
+            // 100% Continuous, ZERO-GAP Ground Tram Railway running from South Boulevard across the Grand River Bridge to North Staircase!
+            for (float z = -44f; z <= 92f; z += 9.90f)
+                StripAllColliders(PlaceDpPrefab("Railway/PF_DP_RailwayTrack_10m", tier0Root, new Vector3(0f, 0.04f, z), 0f));
 
-            // Purposeful, non-overlapping centerpiece plaza medallions cleanly raised +0.10m (ZERO Z-fighting, ZERO building overlap!)
+            // Purposeful, non-overlapping centerpiece fountain medallion cleanly raised +0.10m (ZERO rail overlap & ZERO building overlap!)
             PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(-19.0f, 0.10f, 4.8f), 0f);
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(0f, 0.10f, 90.0f), 0f);
 
             PlaceDpPrefab("Props/PF_DP_SteamPipe_OverheadArch", tier0Root, new Vector3(0f, 0f, -6f), 0f);
             PlaceDpPrefab("Buildings/PF_DP_TownArchGate", tier0Root, new Vector3(0f, 0f, 18f), 0f, addClimbCollider: true);
@@ -448,10 +445,10 @@ namespace CityCourier.Editor
             var railRoot = new GameObject("06_ElevatedViaduct_And_MovingTrains").transform;
             railRoot.SetParent(townRoot, false);
             for (int x = -112; x <= 112; x += 16)
-            {
                 PlaceDpPrefab("Railway/PF_DP_Viaduct_Arch_16m", railRoot, new Vector3(x, 0f, 32f), 90f);
-                StripAllColliders(PlaceDpPrefab("Railway/PF_DP_RailwayTrack_10m", railRoot, new Vector3(x, 8.40f, 32f), 90f));
-            }
+            // 100% Continuous, ZERO-GAP Elevated 999 Express Railway Tracks along the entire 240m Viaduct!
+            for (float x = -115f; x <= 115f; x += 9.90f)
+                StripAllColliders(PlaceDpPrefab("Railway/PF_DP_RailwayTrack_10m", railRoot, new Vector3(x, 8.42f, 32f), 90f));
             // Automatically ground EVERY viaduct pier joint (px = -104, -88, ..., 40, 56, ...) straight into the canal bed (-7.2m)
             // so ZERO viaduct piers EVER float in mid-air over the East Canal!
             for (int px = -104; px <= 104; px += 16)
@@ -611,17 +608,7 @@ namespace CityCourier.Editor
             PlacePolyHavenModel("Barrel_01", propsRoot, new Vector3(62f, 0f, 10f), 0f, 1.0f);
             PlacePolyHavenModel("tool_cart", propsRoot, new Vector3(-37f, 4.0f, 6.5f), 75f, 1.0f);
 
-            // I) 7 Glowing Genshin Anemo Wind Updraft Currents linking lower valley to hilltop citadel!
-            var windRoot = new GameObject("08_ArcaneWindCurrents").transform;
-            windRoot.SetParent(townRoot, false);
-            CreateWindCurrent(windRoot, "WindCurrent_PlazaToStation", new Vector3(-12.5f, 0f, 19.5f), 2.3f, 15.5f, windMat);
-            CreateWindCurrent(windRoot, "WindCurrent_BoulevardToRoof", new Vector3(4.5f, 0f, 12.5f), 2.1f, 14.5f, windMat);
-            CreateWindCurrent(windRoot, "WindCurrent_WestHillAscent", new Vector3(-36f, 4.0f, 14f), 2.4f, 20.0f, windMat);
-            CreateWindCurrent(windRoot, "WindCurrent_GrandBridgeSky", new Vector3(14f, -3.0f, 68f), 2.6f, 22.0f, windMat);
-            CreateWindCurrent(windRoot, "WindCurrent_NorthTerraceAscent", new Vector3(-18f, 4.0f, 120f), 2.5f, 22.0f, windMat);
-            CreateWindCurrent(windRoot, "WindCurrent_CitadelSpire", new Vector3(12f, 8.0f, 146f), 2.6f, 26.0f, windMat);
-            CreateWindCurrent(windRoot, "WindCurrent_EastCanalBridge", new Vector3(50f, -3.0f, 36f), 2.5f, 20.0f, windMat);
-
+            // I) Wind Current Pillars REMOVED cleanly per user request (unobstructed twilight skyline!)
             // J) 10 Scenic Golden Quest Delivery Parcels across All 3 Elevation Tiers!
             var questRoot = new GameObject("09_DeliveryQuestWaypoints");
             questRoot.transform.SetParent(townRoot, false);
@@ -630,7 +617,7 @@ namespace CityCourier.Editor
             var parcels = new List<DeliveryParcel>
             {
                 CreateDeliveryParcel(questRoot.transform, "Parcel_01_MainBoulevardGate", "중앙 대로 아크로폴리스 게이트", new Vector3(0f, 0.8f, 13.5f), beaconMat),
-                CreateDeliveryParcel(questRoot.transform, "Parcel_02_FountainPlaza", "하부 2단 분수대 광장", new Vector3(-17.5f, 1.0f, 1.8f), beaconMat),
+                CreateDeliveryParcel(questRoot.transform, "Parcel_02_FountainPlaza", "하부 2단 분수대 광장", new Vector3(-19.0f, 1.0f, 0.8f), beaconMat),
                 CreateDeliveryParcel(questRoot.transform, "Parcel_03_WestHillWorkshop", "서쪽 언덕 마녀 공방 테라스 (+4m)", new Vector3(-40f, 4.8f, 6.0f), beaconMat),
                 CreateDeliveryParcel(questRoot.transform, "Parcel_04_ElevatedStation", "고가 석조 철교 999 역 플랫폼", new Vector3(-15.5f, 9.2f, 26.2f), beaconMat),
                 CreateDeliveryParcel(questRoot.transform, "Parcel_05_GrandRiverBridge", "아크로폴리스 3연 아치 대교", new Vector3(0f, 1.2f, 68.0f), beaconMat),
@@ -642,16 +629,13 @@ namespace CityCourier.Editor
             };
             questMgr.Parcels = parcels.ToArray();
 
+            // Clean final delivery goal marker right above Upper Citadel Fountain (ZERO giant vertical tube!)
             var goalGo = new GameObject("FinalDeliveryGoalBeacon");
             goalGo.transform.SetParent(questRoot.transform, false);
-            goalGo.transform.position = new Vector3(0f, 8.2f, 141f);
-            var goalBeam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            goalBeam.name = "EmeraldGoalPillar";
-            goalBeam.transform.SetParent(goalGo.transform, false);
-            goalBeam.transform.localPosition = new Vector3(0f, 9f, 0f);
-            goalBeam.transform.localScale = new Vector3(1.25f, 9f, 1.25f);
-            Object.DestroyImmediate(goalBeam.GetComponent<Collider>());
-            goalBeam.GetComponent<Renderer>().sharedMaterial = windMat;
+            goalGo.transform.position = new Vector3(0f, 12.6f, 141f);
+            AddWarmPointLight(goalGo.transform, "GoalCrystalGlow", Vector3.zero, ParseHex("#78F0FF"), 7.0f, 18f);
+            AddParticleEffect(goalGo.transform, "GoalStarlightMotes", Vector3.zero,
+                ParseHex("#FFE480"), ParseHex("#6CE0FF"), 0.20f, 0.8f, 18f, 0.9f, 2.2f, gravity: -0.05f);
             questMgr.FinalGoalBeacon = goalGo.transform;
 
             AddParticleEffect(townRoot, "Acropolis_TwilightMagicMotes", new Vector3(0f, 9.0f, 50f),
@@ -1078,6 +1062,11 @@ namespace CityCourier.Editor
             // Shot 6 (Diagnostic — replicates User Screenshots 1-3): North Terrace Wall, Bastion Corner & Zero-Z-Fight Cobblestone Deck!
             cam.fieldOfView = 58f;
             RenderShot(cam, new Vector3(-84f, 14f, 108f), new Vector3(-42f, 5.0f, 114f), Path.Combine(outDir, "v5_06_terrace_sidewall_and_plaza.png"));
+
+            // Shot 7 (v6 Diagnostic): Continuous Elevated 999 Viaduct Rails + Clean Unobstructed Canal Bridge Underside!
+            cam.fieldOfView = 58f;
+            RenderShot(cam, new Vector3(50f, -1.0f, 2.0f), new Vector3(50f, 0.4f, 22.0f), Path.Combine(outDir, "v6_01_clean_canal_bridge.png"));
+            RenderShot(cam, new Vector3(-28f, 14.5f, 27.5f), new Vector3(18f, 8.8f, 32.0f), Path.Combine(outDir, "v6_02_continuous_viaduct_rails.png"));
 
             player.position = origPlayerPos;
             player.rotation = origPlayerRot;
@@ -1530,9 +1519,9 @@ namespace CityCourier.Editor
                             c.lockRootPositionXZ = true;
                             c.keepOriginalPositionXZ = true;
                             c.lockRootHeightY = true;
-                            bool isBroom = c.name.Contains("BroomRide");
-                            c.keepOriginalPositionY = isBroom;
-                            c.heightFromFeet = !isBroom;
+                            bool isBroomOrFall = c.name.Contains("BroomRide") || c.name.Contains("CuteFall");
+                            c.keepOriginalPositionY = isBroomOrFall;
+                            c.heightFromFeet = !isBroomOrFall;
                             defClips[i] = c;
                         }
                         importer.clipAnimations = defClips;
@@ -1590,7 +1579,8 @@ namespace CityCourier.Editor
             sm.defaultState = locoState;
 
             var airState = sm.AddState("Airborne", new Vector3(540, 40, 0));
-            if (clips.TryGetValue("Jump_Loop", out var cJumpLoop)) airState.motion = cJumpLoop;
+            if (clips.TryGetValue("Witch_CuteFall_Loop", out var cCuteFall)) airState.motion = cCuteFall;
+            else if (clips.TryGetValue("Jump_Loop", out var cJumpLoop)) airState.motion = cJumpLoop;
 
             var broomState = sm.AddState("BroomRide", new Vector3(400, -100, 0));
             if (clips.TryGetValue("Witch_BroomRide_Loop", out var cBroom)) broomState.motion = cBroom;
@@ -1759,7 +1749,25 @@ namespace CityCourier.Editor
             }
             else if (addSolidBox && go.GetComponentInChildren<Collider>() == null)
             {
-                AddFittedBoxCollider(go);
+                // Street trees & streetlamps use SLIM trunk/pole CapsuleColliders (NEVER giant 5m canopy boxes blocking sidewalks!)
+                if (relPath.Contains("StreetTree"))
+                {
+                    var cap = go.AddComponent<CapsuleCollider>();
+                    cap.radius = 0.52f;
+                    cap.height = 3.8f;
+                    cap.center = new Vector3(0f, 1.9f, 0f);
+                }
+                else if (relPath.Contains("VictorianLamp"))
+                {
+                    var cap = go.AddComponent<CapsuleCollider>();
+                    cap.radius = 0.22f;
+                    cap.height = 4.2f;
+                    cap.center = new Vector3(0f, 2.1f, 0f);
+                }
+                else
+                {
+                    AddFittedBoxCollider(go);
+                }
             }
             return go;
         }
@@ -1876,20 +1884,16 @@ namespace CityCourier.Editor
             var waxMat = AssetDatabase.LoadAssetAtPath<Material>($"{WitchMatDir}/MAT_Witch_WaxSeal.mat");
             if (waxMat != null) seal.GetComponent<Renderer>().sharedMaterial = waxMat;
 
-            var pillar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            pillar.name = "QuestLightBeam";
-            pillar.transform.SetParent(go.transform, false);
-            pillar.transform.localPosition = new Vector3(0f, 3.6f, 0f);
-            pillar.transform.localScale = new Vector3(0.20f, 3.6f, 0.20f);
-            Object.DestroyImmediate(pillar.GetComponent<Collider>());
-            pillar.GetComponent<Renderer>().sharedMaterial = beaconMat;
+            // Subtle floating golden starlight motes instead of tall vertical light tube (clean skyline + HUD 3D waypoint!)
+            AddParticleEffect(go.transform, "ParcelAmbientSparkles", new Vector3(0f, 1.15f, 0f),
+                ParseHex("#FFE488"), ParseHex("#6CE0FF"), 0.14f, 0.55f, 10f, 0.55f, 1.4f, gravity: -0.04f);
 
             AddWarmPointLight(go.transform, "ParcelLight", new Vector3(0f, 1.4f, 0f), ParseHex("#FFD468"), 5.5f, 12f);
             var burst = AddParticleEffect(go.transform, "CollectBurst", new Vector3(0f, 1.2f, 0f),
                 ParseHex("#FFE070"), ParseHex("#6CE0FF"), 0.24f, 5.5f, 0f, 0.4f, 0.75f, gravity: 0.1f, startOnAwake: false, burstCount: 36);
 
             parcel.VisualFloatingRoot = visRoot;
-            parcel.PillarBeam = pillar;
+            parcel.PillarBeam = null;
             parcel.CollectBurst = burst;
             return parcel;
         }

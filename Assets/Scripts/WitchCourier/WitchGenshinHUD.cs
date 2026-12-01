@@ -258,22 +258,21 @@ namespace WitchCourier
 
             // Subtle translucent controls strip cleanly spaced below stamina (toggle with [H])
             var hintPanel = CreateGlassPanel(canvasObj.transform, "ControlsHintBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0, 12), new Vector2(1040, 30));
+                new Vector2(0, 12), new Vector2(940, 30));
             hintPanel.pivot = new Vector2(0.5f, 0f);
             hintPanel.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.78f);
             CreateText(hintPanel, "HintText",
-                "[WASD] 이동   ·   [F] 빗자루 비행 (Space 상승 / Ctrl 하강)   ·   [Shift/우클릭] 대시   ·   [Q] 상승기류   ·   [M] BGM   ·   [H] 안내 숨김",
-                14, FontStyle.Normal, ColSoftWhite, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(1020, 26), new Vector2(0.5f, 0.5f));
+                "[WASD] 이동   ·   [F] 빗자루 비행 (Space 상승 / Ctrl 하강)   ·   [Shift/우클릭] 대시   ·   [M] BGM   ·   [H] 안내 숨김",
+                14, FontStyle.Normal, ColSoftWhite, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(920, 26), new Vector2(0.5f, 0.5f));
             controlsHintBar = hintPanel.gameObject;
 
             // =========================================================================
-            // 6. BOTTOM-RIGHT: MODERN CIRCULAR ANIME SKILL MEDALLIONS (RADIAL 360 CD!)
+            // 6. BOTTOM-RIGHT: MODERN CIRCULAR ANIME SKILL MEDALLIONS ([Shift] Dash & [F] Broom)
             // =========================================================================
             var skillRow = CreateRect(canvasObj.transform, "SkillMedallions", new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-34, 58), new Vector2(320, 114));
+                new Vector2(-34, 58), new Vector2(216, 114));
             skillRow.pivot = new Vector2(1f, 0f);
 
-            CreateCircularSkillMedallion(skillRow, "Medallion_Gale", new Vector2(-216, 10), "Q", "상승기류", out galeRadialCd, out galeCenterText, out _);
             CreateCircularSkillMedallion(skillRow, "Medallion_Dash", new Vector2(-108, 10), "SHIFT", "아케인 대시", out dashRadialCd, out dashCenterText, out _);
             CreateCircularSkillMedallion(skillRow, "Medallion_Broom", new Vector2(0, 10), "F", "빗자루 비행", out _, out broomCenterText, out broomRingGlow);
         }

@@ -224,12 +224,13 @@ namespace WitchCourier
 
                 float phase = hoverTime * 3.2f + i * 0.65f;
                 float skirtDrapePitch = 0f;
-                if (node.IsSkirt && broomBlend > 0.05f)
+                if (node.IsSkirt && (broomBlend > 0.05f || !Controller.IsGrounded))
                 {
-                    // Gracefully drape baroque skirt downward over seated thighs while side-saddle on broom!
-                    skirtDrapePitch = (node.IsFrontSkirt ? -24f : -12f) * broomBlend;
+                    // Gracefully drape baroque skirt downward over thighs during side-saddle broom flight AND cute free-fall!
+                    float airBlend = Mathf.Max(broomBlend, Controller.IsGrounded ? 0f : 0.75f);
+                    skirtDrapePitch = (node.IsFrontSkirt ? -24f : -12f) * airBlend;
                 }
-                float windScale = (node.IsSkirt && broomBlend > 0.1f) ? (node.WindInfluence * 0.25f) : node.WindInfluence;
+                float windScale = (node.IsSkirt && (broomBlend > 0.1f || !Controller.IsGrounded)) ? (node.WindInfluence * 0.25f) : node.WindInfluence;
                 Vector3 targetEuler = new Vector3(
                     skirtDrapePitch + (windFwd + windVert * 0.6f + 2.2f * Mathf.Sin(phase)) * windScale,
                     0f,
