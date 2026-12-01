@@ -204,10 +204,16 @@ namespace WitchCourier
             if (jumpPressed) jumpBufferTimer = 0.14f;
             else jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - dt);
 
-            // Camera-relative planar movement basis
+            // Camera-relative planar movement basis (handles full 360 vertical pitch safely!)
             Vector3 camFwd = CameraTransform != null ? CameraTransform.forward : transform.forward;
             camFwd.y = 0f;
-            if (camFwd.sqrMagnitude < 1e-4f) camFwd = Vector3.forward;
+            if (camFwd.sqrMagnitude < 0.01f && CameraTransform != null)
+            {
+                camFwd = CameraTransform.up;
+                camFwd.y = 0f;
+            }
+            if (camFwd.sqrMagnitude < 1e-4f) camFwd = transform.forward;
+            camFwd.y = 0f;
             camFwd.Normalize();
             Vector3 camRight = Vector3.Cross(Vector3.up, camFwd).normalized;
             Vector3 wishDir = camFwd * moveIn.y + camRight * moveIn.x;

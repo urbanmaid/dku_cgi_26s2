@@ -25,11 +25,11 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Opacity: 0.55
+    - _Opacity: 0.14
     - _ScrollSpeed: 1.85
     - _SwirlFreq: 6
     m_Colors:
-    - _MainColor: {r: 0.42, g: 0.92, b: 1, a: 1}
-    - _SecondaryColor: {r: 1, g: 0.82, b: 0.42, a: 1}
+    - _MainColor: {r: 0.33333334, g: 0.83137256, b: 1, a: 1}
+    - _SecondaryColor: {r: 0.72156864, g: 0.9490196, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

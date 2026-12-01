@@ -14878,8 +14878,8 @@ CharacterController:
   serializedVersion: 3
   m_Height: 1.66
   m_Radius: 0.3
-  m_SlopeLimit: 52
-  m_StepOffset: 0.42
+  m_SlopeLimit: 54
+  m_StepOffset: 0.45
   m_SkinWidth: 0.02
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 0.83, z: 0}

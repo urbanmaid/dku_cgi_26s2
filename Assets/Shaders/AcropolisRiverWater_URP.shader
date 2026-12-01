@@ -2,14 +2,22 @@ Shader "WitchCourier/AcropolisRiverWater_URP"
 {
     Properties
     {
-        _DeepColor("Deep Twilight Water", Color) = (0.06, 0.17, 0.30, 0.94)
-        _ShallowColor("Luminous Turquoise Water", Color) = (0.14, 0.40, 0.54, 0.90)
-        _FoamColor("Delicate Current Foam", Color) = (0.86, 0.93, 1.0, 1.0)
-        _ReflectionColor("Twilight Sunset & Moon Reflection", Color) = (1.0, 0.72, 0.46, 1.0)
-        _FlowDir("Flow Direction (XY)", Vector) = (1.0, 0.0, 0.0, 0.0)
-        _FlowSpeed("Flow Speed", Range(0.05, 3.0)) = 0.65
-        _WaveScale("Wave Scale", Range(0.05, 2.0)) = 0.38
-        _SparkleStrength("Moonlight Sparkle", Range(0.0, 3.0)) = 1.15
+        _NormalMap("Tiled Water Normal Map", 2D) = "bump" {}
+        _FoamMap("Seamless Organic Foam Map", 2D) = "black" {}
+        _DeepColor("Deep Twilight River Color", Color) = (0.055, 0.138, 0.225, 0.96)
+        _ShallowColor("Shallow Embankment Water", Color) = (0.115, 0.275, 0.345, 0.88)
+        _SkyHorizonColor("Twilight Horizon Reflection", Color) = (0.76, 0.44, 0.32, 1.0)
+        _SkyMidColor("Twilight Mid-Sky Reflection", Color) = (0.30, 0.24, 0.44, 1.0)
+        _SkyZenithColor("Twilight Night Zenith Reflection", Color) = (0.11, 0.16, 0.30, 1.0)
+        _SunSpecColor("Sunset / Moon Glint Color", Color) = (1.0, 0.85, 0.62, 1.0)
+        _LampReflColor("Gas Lamp Water Shimmer Color", Color) = (1.0, 0.72, 0.34, 1.0)
+        _FoamColor("Bank Shoreline Foam Color", Color) = (0.76, 0.83, 0.90, 1.0)
+        _NormalScale1("Primary Swell Tiling", Float) = 0.044
+        _NormalScale2("Secondary Ripple Tiling", Float) = 0.115
+        _NormalStrength("Wave Normal Strength", Range(0.02, 0.6)) = 0.26
+        _FlowSpeed("River Current Speed", Vector) = (0.032, 0.006, -0.016, 0.022)
+        _Smoothness("Water Glossiness", Range(0.5, 0.99)) = 0.95
+        _FresnelPower("Fresnel Falloff", Range(1.2, 6.0)) = 2.6
     }
 
     SubShader
@@ -18,7 +26,7 @@ Shader "WitchCourier/AcropolisRiverWater_URP"
 
         Pass
         {
-            Name "AcropolisRiverWater"
+            Name "AcropolisRiverWaterForward"
             Tags { "LightMode"="UniversalForward" }
             Cull Off
             ZWrite On
@@ -28,19 +36,31 @@ Shader "WitchCourier/AcropolisRiverWater_URP"
             #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            TEXTURE2D(_NormalMap);
+            SAMPLER(sampler_NormalMap);
+            TEXTURE2D(_FoamMap);
+            SAMPLER(sampler_FoamMap);
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _DeepColor;
                 half4 _ShallowColor;
+                half4 _SkyHorizonColor;
+                half4 _SkyMidColor;
+                half4 _SkyZenithColor;
+                half4 _SunSpecColor;
+                half4 _LampReflColor;
                 half4 _FoamColor;
-                half4 _ReflectionColor;
-                float4 _FlowDir;
-                half _FlowSpeed;
-                half _WaveScale;
-                half _SparkleStrength;
+                float4 _FlowSpeed;
+                float _NormalScale1;
+                float _NormalScale2;
+                half _NormalStrength;
+                half _Smoothness;
+                half _FresnelPower;
             CBUFFER_END
 
             struct Attributes
@@ -57,25 +77,13 @@ Shader "WitchCourier/AcropolisRiverWater_URP"
                 half fogFactor : TEXCOORD2;
             };
 
-            // Silky elongated Ghibli / Genshin Fontaine river current ripples (non-grid rotated octaves!)
-            float riverRipple(float2 p, float t)
-            {
-                // Elongate along flow (X) so ripples form sleek longitudinal water streaks instead of spots
-                float2 s1 = float2(p.x * 0.42 - t * 1.4, p.y * 1.65);
-                float2 s2 = float2(p.x * 0.75 + p.y * 0.55 - t * 1.9, p.y * 1.9 - p.x * 0.35);
-                float2 s3 = float2(p.x * 1.25 - p.y * 0.72 - t * 2.5, p.y * 2.4 + p.x * 0.45);
-                float w = sin(s1.x + sin(s1.y) * 1.2) * 0.45
-                        + sin(s2.x + cos(s2.y) * 0.9) * 0.35
-                        + sin(s3.x + sin(s3.y) * 0.7) * 0.20;
-                return w;
-            }
-
             Varyings vert(Attributes IN)
             {
                 Varyings OUT = (Varyings)0;
                 float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
-                float t = _Time.y * _FlowSpeed;
-                posWS.y += riverRipple(posWS.xz * 0.22, t) * 0.045;
+                float t = _Time.y;
+                posWS.y += sin(posWS.x * 0.18 - t * 1.15 + posWS.z * 0.11) * 0.028
+                         + cos(posWS.x * 0.31 + t * 0.85 - posWS.z * 0.24) * 0.012;
                 OUT.positionWS = posWS;
                 OUT.positionCS = TransformWorldToHClip(posWS);
                 OUT.uv = IN.uv;
@@ -83,41 +91,114 @@ Shader "WitchCourier/AcropolisRiverWater_URP"
                 return OUT;
             }
 
+            // Smooth distance to the actual stone quay walls (zero fake seam where East Canal meets Grand River!)
+            float ComputeRealQuayBankDist(float wx, float wz)
+            {
+                float dNorth = max(0.0, 82.0 - wz);
+                float dCanalW = max(0.0, wx - 42.0);
+                float dCanalE = max(0.0, 58.0 - wx);
+                float dCanal = min(dCanalW, dCanalE);
+                if (wz >= 54.0)
+                {
+                    // Inside Grand River: south bank only exists outside the East Canal opening (x < 42 or x > 58)
+                    float inOpening = smoothstep(41.0, 43.0, wx) * smoothstep(59.0, 57.0, wx);
+                    float dSouthSolid = max(0.0, wz - 54.0);
+                    float dCornerW = length(float2(wx - 42.0, wz - 54.0));
+                    float dCornerE = length(float2(wx - 58.0, wz - 54.0));
+                    float dSouth = lerp(dSouthSolid, min(dCornerW, dCornerE), inOpening);
+                    return min(dNorth, dSouth);
+                }
+                return dCanal;
+            }
+
             half4 frag(Varyings IN) : SV_Target
             {
-                float t = _Time.y * _FlowSpeed;
-                float2 p = IN.positionWS.xz * _WaveScale;
+                float t = _Time.y;
+                float2 uv1 = IN.positionWS.xz * _NormalScale1 + _FlowSpeed.xy * t;
+                float2 uv2 = IN.positionWS.xz * _NormalScale2 + _FlowSpeed.zw * t;
+                float2 uv3 = IN.positionWS.xz * (_NormalScale2 * 2.2) + float2(0.014, -0.020) * t;
 
-                float h0 = riverRipple(p, t);
-                float hx = riverRipple(p + float2(0.18, 0.0), t);
-                float hz = riverRipple(p + float2(0.0, 0.18), t);
+                // Silky 3-octave normal-mapped water waves: clearly readable liquid ripples with ZERO harsh clipping!
+                half3 n1 = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalMap, sampler_NormalMap, uv1), _NormalStrength);
+                half3 n2 = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalMap, sampler_NormalMap, uv2), _NormalStrength * 0.65h);
+                half3 n3 = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalMap, sampler_NormalMap, uv3), _NormalStrength * 0.35h);
 
-                half3 N = normalize(half3((h0 - hx) * 0.85, 1.0, (h0 - hz) * 0.85));
+                half2 slopeXZ = n1.xy + n2.xy + n3.xy;
+                half3 N = normalize(half3(slopeXZ.x, 1.0h, slopeXZ.y));
+                half3 Nsoft = normalize(half3(slopeXZ.x * 0.52h, 1.0h, slopeXZ.y * 0.52h));
+
                 half3 V = GetWorldSpaceNormalizeViewDir(IN.positionWS);
                 Light mainLight = GetMainLight();
 
-                // Rich twilight teal-indigo water base with gentle flowing wave bands
-                half band = smoothstep(-0.45h, 0.70h, (half)h0);
-                half3 waterCol = lerp(_DeepColor.rgb, _ShallowColor.rgb, band * 0.55h);
+                float bankDist = ComputeRealQuayBankDist(IN.positionWS.x, IN.positionWS.z);
 
-                // Subtle bank-edge shore foam + ultra-delicate elongated current ribbons
-                half edgeDist = min(min(IN.uv.x, 1.0 - IN.uv.x), min(IN.uv.y, 1.0 - IN.uv.y));
-                half shoreFoam = smoothstep(0.045h, 0.008h, edgeDist + (half)h0 * 0.012h);
-                half ribbon = smoothstep(0.76h, 0.94h, (half)(riverRipple(p * 1.45, t * 1.25) * 0.5 + 0.5)) * 0.18h;
+                // Luminous emerald-sapphire river depth + subtle underwater caustic wave modulation + quay wall AO
+                half shallowFactor = smoothstep(4.5h, 0.3h, (half)bankDist);
+                half wallAO = lerp(0.68h, 1.0h, smoothstep(0.0h, 2.2h, (half)bankDist));
+                half3 baseWater = lerp(_DeepColor.rgb, _ShallowColor.rgb, shallowFactor * 0.62h) * wallAO;
 
-                // Grazing Fresnel twilight sunset sky reflection
-                half fresnel = pow(1.0h - saturate(dot(N, V)), 3.4h);
-                waterCol = lerp(waterCol, _ReflectionColor.rgb * 0.68h + half3(0.14h, 0.12h, 0.24h), fresnel * 0.68h);
+                // Subtle liquid subsurface current glow so ripples read richly even in shadow!
+                half causticTex = SAMPLE_TEXTURE2D(_FoamMap, sampler_FoamMap, uv1 * 0.85 + slopeXZ * 0.15).r;
+                half waveCrest = saturate(dot(N, normalize(half3(-0.35h, 0.90h, 0.25h))) * 0.5h + 0.5h);
+                baseWater += half3(0.025h, 0.068h, 0.095h) * (causticTex * 0.65h + waveCrest * 0.45h);
 
-                // Crisp anime shimmering sunlight / moonlight specular glints
-                half3 H = normalize(V + normalize(mainLight.direction + half3(0.0, 0.42, 0.0)));
-                half spec = pow(saturate(dot(N, H)), 96.0h);
-                half glint = smoothstep(0.28h, 0.62h, spec) * _SparkleStrength;
-                waterCol += _ReflectionColor.rgb * glint;
+                // Smooth 3-stop twilight sky mirror reflection (warm sunset amber -> dusk violet -> midnight sapphire)
+                half ndv = saturate(dot(Nsoft, V));
+                half fresnel = 0.16h + 0.70h * pow(1.0h - ndv, _FresnelPower);
+                half3 R = reflect(-V, Nsoft);
+                half ry = saturate(abs(R.y));
+                half3 skyLow = lerp(_SkyHorizonColor.rgb, _SkyMidColor.rgb, smoothstep(0.0h, 0.26h, ry));
+                half3 skyRefl = lerp(skyLow, _SkyZenithColor.rgb, smoothstep(0.20h, 0.72h, ry));
 
-                waterCol = lerp(waterCol, _FoamColor.rgb, saturate(shoreFoam * 0.62h + ribbon));
-                waterCol = MixFog(waterCol, IN.fogFactor);
-                return half4(waterCol, 0.93h);
+                // Soft warm twilight sunset shimmer across the rippled sky reflection
+                half sunsetGlow = pow(saturate(dot(normalize(half3(R.x, 0.06h, R.z)), normalize(half3(mainLight.direction.x, 0.06h, mainLight.direction.z)))), 4.0h);
+                skyRefl += _SunSpecColor.rgb * sunsetGlow * 0.32h;
+
+                half3 col = lerp(baseWater, skyRefl, fresnel);
+
+                // Crisp twilight sun/moon diamond sparkles dancing across wave crests
+                half3 H = normalize(V + mainLight.direction);
+                half specBroad = pow(saturate(dot(Nsoft, H)), 48.0h) * 0.42h;
+                half specGlint = pow(saturate(dot(N, H)), 260.0h) * 1.65h;
+                col += _SunSpecColor.rgb * mainLight.color * (specBroad + specGlint);
+
+                // Shimmering warm golden water reflections from the Bridge Gas Lamps & Waterfront Streetlamps!
+                // Broken organically by the live ripple normals (slopeXZ) like real Venice / Fontaine twilight water!
+                float rx = IN.positionWS.x + slopeXZ.x * 3.8;
+                float rz = IN.positionWS.z + slopeXZ.y * 3.8;
+                // Bridge lamps at X = 0, -28, +28 along Z = 68 + Waterfront quay lamps every 16m along Z = 54 & 82
+                float bridgeGlow0 = exp(-((rx * rx) * 0.025 + (rz - 68.0) * (rz - 68.0) * 0.008));
+                float bridgeGlowW = exp(-(((rx + 28.0) * (rx + 28.0)) * 0.035 + (rz - 68.0) * (rz - 68.0) * 0.010));
+                float bridgeGlowE = exp(-(((rx - 28.0) * (rx - 28.0)) * 0.035 + (rz - 68.0) * (rz - 68.0) * 0.010));
+                float lampPeriodic = pow(saturate(cos(rx * 0.3927) * 0.5 + 0.5), 4.0);
+                float quayLamps = lampPeriodic * (exp(-(rz - 55.0) * (rz - 55.0) * 0.045) + exp(-(rz - 81.0) * (rz - 81.0) * 0.045))
+                                * smoothstep(95.0, 65.0, abs(IN.positionWS.x));
+                half rippleBreak = smoothstep(0.18h, 0.85h, saturate(0.45h + slopeXZ.y * 2.4h + slopeXZ.x * 1.6h));
+                half lampShimmer = (half)(bridgeGlow0 * 0.85 + bridgeGlowW * 0.65 + bridgeGlowE * 0.65 + quayLamps * 0.55) * (0.28h + 0.95h * rippleBreak);
+                col += _LampReflColor.rgb * lampShimmer * 0.68h;
+
+                // REAL URP Additional Point Lights (illuminates moving riverboat lantern halos in real time!)
+                #if defined(_ADDITIONAL_LIGHTS)
+                    uint lightCount = GetAdditionalLightsCount();
+                    for (uint i = 0u; i < lightCount; ++i)
+                    {
+                        Light extra = GetAdditionalLight(i, IN.positionWS);
+                        half atten = extra.distanceAttenuation * extra.shadowAttenuation;
+                        half3 eH = normalize(V + extra.direction);
+                        half eBroad = pow(saturate(dot(Nsoft, eH)), 18.0h) * 0.65h;
+                        half eSparkle = pow(saturate(dot(N, eH)), 110.0h) * 1.90h;
+                        col += extra.color * (eBroad + eSparkle) * atten;
+                    }
+                #endif
+
+                // Delicate lacy organic foam strictly along real stone quay walls!
+                half foamTex = SAMPLE_TEXTURE2D(_FoamMap, sampler_FoamMap, uv2 * 1.45 + slopeXZ * 0.25).r;
+                half bankFoam = smoothstep(1.25h, 0.06h, (half)bankDist) * smoothstep(0.35h, 0.82h, foamTex);
+                col = lerp(col, _FoamColor.rgb, saturate(bankFoam * 0.38h));
+
+                col = MixFog(col, IN.fogFactor);
+                half alpha = lerp(0.96h, 0.86h, shallowFactor);
+                return half4(col, alpha);
             }
             ENDHLSL
         }

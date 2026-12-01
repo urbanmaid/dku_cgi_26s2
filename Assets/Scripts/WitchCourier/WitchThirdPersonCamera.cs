@@ -4,21 +4,19 @@ using UnityEngine.InputSystem;
 namespace WitchCourier
 {
     /// <summary>
-    /// Silky Genshin Impact / Wuthering Waves 3rd-person orbit action camera:
-    /// tight smooth tracking through jumps and Magic Broom Flight (NEVER loses character off-screen!),
-    /// mouse orbit + scroll zoom, Dynamic FOV, soft wall-run roll, 2-stage landing spring,
-    /// and damped SphereCast obstacle avoidance.
+    /// Silky Genshin Impact / Wuthering Waves 3rd-person orbit action camera with
+    /// COMPLETELY UNRESTRICTED 360-degree horizontal AND 360-degree vertical orbit (zero hard pitch/yaw walls!),
+    /// scroll zoom, Dynamic FOV punch on Dash/Sprint/Broom Flight, soft wall-run roll,
+    /// 2-stage landing spring, and damped SphereCast obstacle avoidance.
     /// </summary>
     public sealed class WitchThirdPersonCamera : MonoBehaviour
     {
         public WitchCourierController Target;
         public Vector3 PivotOffset = new Vector3(0f, 1.42f, 0f);
         public float Distance = 4.3f;
-        public float MinDistance = 2.6f;
-        public float MaxDistance = 8.0f;
+        public float MinDistance = 2.4f;
+        public float MaxDistance = 9.0f;
         public float MouseSensitivity = 0.14f;
-        public float MinPitch = -25f;
-        public float MaxPitch = 68f;
 
         [Header("Dynamic Genshin/WuWa Feel")]
         public float BaseFov = 58f;
@@ -38,12 +36,21 @@ namespace WitchCourier
         private bool initialized;
         private int solidMask;
 
+        public float CurrentYaw => yaw;
+        public float CurrentPitch => pitch;
+
         public void SetLook(float newYaw, float newPitch, float newDist = -1f)
         {
             yaw = newYaw;
-            pitch = Mathf.Clamp(newPitch, MinPitch, MaxPitch);
+            pitch = newPitch;
             if (newDist > 0f) Distance = Mathf.Clamp(newDist, MinDistance, MaxDistance);
             SnapImmediate();
+        }
+
+        public void AddLookDelta(float dYaw, float dPitch)
+        {
+            yaw = Mathf.Repeat(yaw + dYaw, 360f);
+            pitch = Mathf.Repeat(pitch + dPitch + 180f, 360f) - 180f;
         }
 
         public void SnapImmediate()
@@ -101,11 +108,11 @@ namespace WitchCourier
                 Cursor.visible = false;
             }
 
+            // Unrestricted 360 horizontal & 360 vertical free orbit!
             if (!Target.UseTestOverride && mouse != null && Cursor.lockState == CursorLockMode.Locked)
             {
                 Vector2 delta = mouse.delta.ReadValue();
-                yaw += delta.x * MouseSensitivity;
-                pitch = Mathf.Clamp(pitch - delta.y * MouseSensitivity, MinPitch, MaxPitch);
+                AddLookDelta(delta.x * MouseSensitivity, -delta.y * MouseSensitivity);
             }
             if (!Target.UseTestOverride && mouse != null)
             {
@@ -117,7 +124,6 @@ namespace WitchCourier
             targetLandingDip = Mathf.MoveTowards(targetLandingDip, 0f, dt * 1.2f);
             currentLandingDip = Mathf.SmoothDamp(currentLandingDip, targetLandingDip, ref landingDipVel, 0.08f, Mathf.Infinity, dt);
 
-            // Tight smooth pivot tracking keeps the Witch 100% centered on-screen during sprints, jumps & broom flight!
             Vector3 desiredPivot = Target.transform.position + PivotOffset + Vector3.down * currentLandingDip;
             float followT = 1f - Mathf.Exp(-22f * dt);
             smoothPivot = Vector3.Lerp(smoothPivot, desiredPivot, followT);
@@ -140,13 +146,16 @@ namespace WitchCourier
 
         private void ApplyCameraTransform(float dt, bool immediate)
         {
-            Quaternion orbit = Quaternion.Euler(pitch, yaw, currentRoll);
+            // Quaternion angle-axis composition avoids Euler gimbal lock across full 360 vertical pitch!
+            Quaternion orbit = Quaternion.AngleAxis(yaw, Vector3.up)
+                             * Quaternion.AngleAxis(pitch, Vector3.right)
+                             * Quaternion.AngleAxis(currentRoll, Vector3.forward);
             Vector3 dir = orbit * Vector3.back;
             float desiredDist = Distance + (Target.IsOnBroom ? 0.75f : 0f);
 
-            if (Physics.SphereCast(smoothPivot, 0.26f, dir, out RaycastHit hit, desiredDist, solidMask, QueryTriggerInteraction.Ignore))
+            if (Physics.SphereCast(smoothPivot, 0.24f, dir, out RaycastHit hit, desiredDist, solidMask, QueryTriggerInteraction.Ignore))
             {
-                desiredDist = Mathf.Clamp(hit.distance - 0.14f, 1.35f, desiredDist);
+                desiredDist = Mathf.Clamp(hit.distance - 0.14f, 1.25f, desiredDist);
             }
 
             if (immediate || desiredDist < smoothDist)

@@ -83,6 +83,36 @@ namespace CityCourier.Tests
             Assert.Less(maxHipsY - minHipsY, 0.10f, "Hips bobbed wildly during Idle!");
             Assert.Greater(minFootY, -0.05f, "Foot sank underground during Idle!");
 
+            // Verify Relaxed Standing Idle Pose (NOT stuck in a running/dashing stride!)
+            float footHeightDiff = Mathf.Abs(leftFoot.position.y - rightFoot.position.y);
+            float footSpreadDist = Vector3.Distance(leftFoot.position, rightFoot.position);
+            Debug.Log($"[PlayModeTest] Idle Standing Pose Check: footHeightDiff={footHeightDiff:F3}m, footSpread={footSpreadDist:F3}m");
+            Assert.Less(footHeightDiff, 0.08f, $"Idle feet not level — possible frozen running pose! diff={footHeightDiff:F3}m");
+            Assert.Less(footSpreadDist, 0.34f, $"Idle stride too wide — expected graceful standing stance! spread={footSpreadDist:F3}m");
+
+            // Capture live PlayMode Front-3/4 portrait of Victoria standing cleanly in relaxed Idle!
+            camCtrl.enabled = false;
+            Vector3 idlePos = player.transform.position;
+            cam.transform.position = idlePos + player.transform.forward * 2.45f + player.transform.right * 1.15f + Vector3.up * 1.15f;
+            cam.transform.rotation = Quaternion.LookRotation((idlePos + Vector3.up * 0.96f - cam.transform.position).normalized, Vector3.up);
+            cam.fieldOfView = 45f;
+            CapturePlayModeFrame(cam, "playmode_v4_idle_fixed.png");
+            camCtrl.enabled = true;
+            camCtrl.SetLook(4f, 13f, 4.3f);
+
+            // =========================================================================
+            // 1B. UNRESTRICTED 360-DEGREE VERTICAL & HORIZONTAL CAMERA ORBIT TEST
+            // =========================================================================
+            camCtrl.SetLook(0f, 10f, 4.3f);
+            camCtrl.AddLookDelta(400f, 110f);
+            yield return null;
+            Assert.Greater(camCtrl.CurrentPitch, 95f, $"Vertical pitch should exceed +90 deg freely! pitch={camCtrl.CurrentPitch:F1}");
+            camCtrl.AddLookDelta(0f, -240f);
+            yield return null;
+            Assert.Less(camCtrl.CurrentPitch, -95f, $"Vertical pitch should pass below -90 deg freely! pitch={camCtrl.CurrentPitch:F1}");
+            Debug.Log($"[PlayModeTest] 360 Free Camera Verified: passed +120 & -120 vertical pitch with zero lock!");
+            camCtrl.SetLook(4f, 13f, 4.3f);
+
             Vector3 trainStart = train.transform.position;
             Vector3 tramStart = tram.transform.position;
             Vector3 boatStart = boat.transform.position;
@@ -163,6 +193,31 @@ namespace CityCourier.Tests
             Assert.Greater(Vector3.Distance(trainStart, train.transform.position), 0.5f, "999 Steam Train must move");
             Assert.Greater(Vector3.Distance(tramStart, tram.transform.position), 0.2f, "Old Tram must move");
             Assert.Greater(Vector3.Distance(boatStart, boat.transform.position), 0.2f, "Riverboat must glide on Grand River");
+
+            // =========================================================================
+            // 5. TIERED HILLSIDE SOLID GROUND VERIFICATION (Y=+4m & Y=+8m TERRACES)
+            // =========================================================================
+            player.TestBroomToggleQueued = true; // dismount broom cleanly
+            player.TestMoveInput = Vector2.zero;
+            yield return null;
+            yield return null;
+            Assert.IsFalse(player.IsBroomFlying, "Broom should dismount cleanly");
+
+            Vector3[] hillTiers =
+            {
+                new Vector3(-38f, 4.15f, 8f),    // Tier 1: West Clocktower Hilltop (+4m)
+                new Vector3(0f, 4.15f, 112f),    // Tier 1: North Mid-Hill Riverview Terrace (+4m)
+                new Vector3(0f, 8.15f, 134f),    // Tier 2: Upper Acropolis Citadel Plaza (+8m)
+            };
+            float[] expectedY = { 4.0f, 4.0f, 8.0f };
+            for (int t = 0; t < hillTiers.Length; t++)
+            {
+                player.TeleportTo(hillTiers[t], 0f);
+                for (int k = 0; k < 12; k++) yield return new WaitForFixedUpdate();
+                Assert.IsTrue(player.IsGrounded, $"Witch must stand solidly on Hillside Tier {t} at {hillTiers[t]}! pos={player.transform.position}");
+                Assert.AreEqual(expectedY[t], player.transform.position.y, 0.35f, $"Unexpected ground height on Hillside Tier {t}");
+            }
+            Debug.Log("[PlayModeTest] All 3 Hillside Elevation Tiers (0m / +4m / +8m) verified solid & walkable!");
 
             player.UseTestOverride = false;
         }

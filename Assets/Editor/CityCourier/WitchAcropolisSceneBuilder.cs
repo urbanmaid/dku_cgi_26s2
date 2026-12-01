@@ -14,8 +14,12 @@ using Object = UnityEngine.Object;
 namespace CityCourier.Editor
 {
     /// <summary>
-    /// One-click AA Open-Town Scene Builder for "Witch Courier: Acropolis" (300m Grand River Metropolis).
-    /// Menu: Tools > Witch Courier > Build Acropolis Open-Town Scene
+    /// One-click AA Open-Town Scene Builder for "Witch Courier: Acropolis":
+    /// 100% Unified 2K-PBR Victorian Gothic x Dieselpunk Hillside & Grand River Metropolis
+    /// with 3 Elevation Tiers (Y=0m Riverfront -> Y=+4m Terraces -> Y=+8m Acropolis Hilltop),
+    /// Walkable Grand Stone Staircases, Retaining Walls, Rolling Perimeter Hills,
+    /// Glossy Normal-Mapped Twilight River Water with Gas-Lamp Reflections,
+    /// VRoid Anime Heroine (Victoria Rubin CC0) with Clean Idle/Sprint/Dash-Lunge & Broom-Grip Hand IK!
     /// </summary>
     public static class WitchAcropolisSceneBuilder
     {
@@ -65,26 +69,26 @@ namespace CityCourier.Editor
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
 
-            // 1. Setup VRoid Hero Materials, Humanoid Rig, Baroque Broom, Custom Actions & Animator (with Hand IK!)
+            // 1. Setup VRoid Hero Materials, Humanoid Rig, Baroque Broom & CLEAN Split Animations (Locomotion + Custom Actions)!
             var witchMaterials = CreateWitchHeroAndPropMaterials();
             var witchModelPrefab = ConfigureVRoidHeroModel(witchMaterials);
             var broomModelPrefab = ConfigureMagicBroomModel(witchMaterials);
-            var animClips = ConfigureQuaterniusHumanoidClips();
+            var animClips = ConfigureSplitHumanoidClips();
             var animatorController = BuildWitchHumanoidAnimatorController(animClips);
 
-            // 2. Setup Expansion Architectural Materials (PBR + Twilight Glow) & Configure All 11 New Landmarks/Bridges!
-            var expMaterials = CreateExpansionCityMaterials();
-            var expModels = ConfigureExpansionModels(expMaterials);
+            // 2. Load 100% Original 2K PBR Dieselpunk Material Library & Remap Unified Bridges/Riverboat!
+            var dpMats = LoadOriginalDieselpunkMaterials();
+            var expModels = ConfigureUnifiedBridgeAndBoatModels(dpMats);
 
-            // 3. Setup Stylized Twilight Skybox, Flowing River Water, Wind Currents & URP Post-Processing Profile!
+            // 3. Setup Twilight Skybox, AAA Normal-Mapped River Water, Sloped Hillside Terrain & Post-Processing!
             var skyboxMat = CreateTwilightSkyboxMaterial();
-            var riverWaterMat = CreateRiverWaterMaterial();
+            var riverWaterMat = CreateNormalMappedRiverWaterMaterial();
+            var terrainMat = CreateHillsideTerrainMaterial(dpMats);
             var windMat = CreateArcaneWindMaterial();
             var beaconMat = CreateBeaconGlowMaterial();
             var volumeProfile = CreateOrUpdateVolumeProfile();
 
-            var warmMat = AssetDatabase.LoadAssetAtPath<Material>($"{DpMatDir}/MAT_DP_WarmGaslight.mat");
-            if (warmMat != null)
+            if (dpMats.TryGetValue("MAT_DP_WarmGaslight", out var warmMat) && warmMat != null)
             {
                 if (warmMat.HasProperty("_BaseColor")) warmMat.SetColor("_BaseColor", ParseHex("#FFA838"));
                 if (warmMat.HasProperty("_EmissionColor")) warmMat.SetColor("_EmissionColor", ParseHex("#FF8A18"));
@@ -92,19 +96,18 @@ namespace CityCourier.Editor
                 EditorUtility.SetDirty(warmMat);
             }
 
-            // 4. Create Brand New 300x300m Grand River Metropolis Scene!
+            // 4. Create Brand New Unified Hillside & Grand River Metropolis Scene!
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // Twilight Lighting & Soft Atmospheric Perspective Fog (clear distant views across the river!)
             RenderSettings.skybox = skyboxMat;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = ParseHex("#4A6092");
-            RenderSettings.ambientEquatorColor = ParseHex("#685062");
-            RenderSettings.ambientGroundColor = ParseHex("#26222C");
+            RenderSettings.ambientEquatorColor = ParseHex("#664E60");
+            RenderSettings.ambientGroundColor = ParseHex("#24202A");
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = ParseHex("#262A40");
-            RenderSettings.fogDensity = 0.0029f; // Crisp visibility across 300m river & cathedral skyline!
+            RenderSettings.fogColor = ParseHex("#24283D");
+            RenderSettings.fogDensity = 0.0026f;
 
             var sunGo = new GameObject("Twilight Key Sun");
             var sun = sunGo.AddComponent<Light>();
@@ -113,7 +116,7 @@ namespace CityCourier.Editor
             sun.intensity = 1.48f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.62f;
-            sunGo.transform.rotation = Quaternion.Euler(32f, -38f, 0f);
+            sunGo.transform.rotation = Quaternion.Euler(30f, -38f, 0f);
 
             var moonGo = new GameObject("Moonlight Rim Fill");
             var moon = moonGo.AddComponent<Light>();
@@ -130,108 +133,105 @@ namespace CityCourier.Editor
             vol.sharedProfile = volumeProfile;
 
             // =========================================================================
-            // 5. BUILD THE 300x300m GRAND RIVER & CANAL METROPOLIS ("ACROPOLIS")
+            // 5. SCULPTED ROLLING HILLSIDE VALLEY + 3-TIER TERRACED GOTHIC METROPOLIS!
+            //    Tier 0: Y = 0.0m  (South Boulevard, Fountain Plaza, Quays, Bridges)
+            //    Tier 1: Y = +4.0m (West Clocktower Hill, North Mid-Hill Terrace, East Boiler Ridge)
+            //    Tier 2: Y = +8.0m (North Upper Acropolis Twin-Clocktower Citadel Hilltop!)
             // =========================================================================
-            var townRoot = new GameObject("Acropolis Grand River Metropolis").transform;
-            var groundMat = CreateTiledCobbleGroundMaterial();
-            var quayStoneMat = expMaterials["MAT_DP_WeatheredStone"];
-            var brassMat = expMaterials["MAT_DP_AntiqueBrass"];
-
-            // A) City Land Quays Flanking the Grand River (Z = 54..82) & East Canal (X = 42..58, Z < 54)!
-            var terrainRoot = new GameObject("00_CityLandmasses_River_And_Bridges").transform;
+            var townRoot = new GameObject("Acropolis Tiered Hillside Metropolis").transform;
+            var terrainRoot = new GameObject("00_SculptedHills_River_And_Bridges").transform;
             terrainRoot.SetParent(townRoot, false);
 
-            // South-West Main City Plateau (X: -150..+42, Z: -110..+54, top Y = 0.00m, depth 6m down to riverbed!)
-            CreateGroundSlab(terrainRoot, "Land_SouthWest_OldTown", new Vector3(-54f, -3.0f, -28f), new Vector3(192f, 6.0f, 164f), groundMat);
-            // South-East Canal Docks Plateau (X: +58..+150, Z: -110..+54, top Y = 0.00m)
-            CreateGroundSlab(terrainRoot, "Land_SouthEast_CanalDocks", new Vector3(104f, -3.0f, -28f), new Vector3(92f, 6.0f, 164f), groundMat);
-            // North Bank Cathedral & Botanical Park Plateau (X: -150..+150, Z: +82..+190, top Y = 0.00m)
-            CreateGroundSlab(terrainRoot, "Land_NorthBank_CathedralQuarter", new Vector3(0f, -3.0f, 136f), new Vector3(300f, 6.0f, 108f), groundMat);
-            // Dark Riverbed Floor at Y = -6.0m (prevents any void beneath water!)
-            CreateGroundSlab(terrainRoot, "Riverbed_StoneBase", new Vector3(0f, -6.5f, 40f), new Vector3(320f, 1.0f, 320f), quayStoneMat);
+            // A) High-Resolution Sculpted 400x400m Valley & Rolling Hills Mesh (with exact MeshCollider!)
+            BuildSculptedHillsideTerrain(terrainRoot, terrainMat);
 
-            // Crisp Stone Quay Coping Edges & Waterfront Gas Lamps along Grand River & East Canal!
-            CreateQuayBorder(terrainRoot, "QuayEdge_GrandRiver_SouthW", new Vector3(-54f, -0.05f, 53.7f), new Vector3(192f, 0.35f, 0.7f), quayStoneMat);
-            CreateQuayBorder(terrainRoot, "QuayEdge_GrandRiver_SouthE", new Vector3(104f, -0.05f, 53.7f), new Vector3(92f, 0.35f, 0.7f), quayStoneMat);
-            CreateQuayBorder(terrainRoot, "QuayEdge_GrandRiver_North", new Vector3(0f, -0.05f, 82.3f), new Vector3(300f, 0.35f, 0.7f), quayStoneMat);
-            CreateQuayBorder(terrainRoot, "QuayEdge_EastCanal_West", new Vector3(41.7f, -0.05f, -28f), new Vector3(0.7f, 0.35f, 164f), quayStoneMat);
-            CreateQuayBorder(terrainRoot, "QuayEdge_EastCanal_East", new Vector3(58.3f, -0.05f, -28f), new Vector3(0.7f, 0.35f, 164f), quayStoneMat);
+            // Clean Cobblestone Flat Walkable Decks on Tier 0 / Tier 1 (+4m) / Tier 2 (+8m) so stairs & doorways snap with 0.00m precision!
+            var cobbleMat = dpMats["MAT_DP_Cobblestone"];
+            var stoneMat = dpMats["MAT_DP_DirtyBeigeStone"];
 
-            // Flowing Shimmering Grand River Water (Y = -3.35m, 320m wide x 32m across!) & East Canal Water!
-            CreateWaterPlane(terrainRoot, "Water_GrandAcropolisRiver", new Vector3(0f, -3.35f, 68f), new Vector3(320f, 1f, 32f), riverWaterMat);
-            CreateWaterPlane(terrainRoot, "Water_EastCanal", new Vector3(50f, -3.38f, -26f), new Vector3(20f, 1f, 166f), riverWaterMat);
+            // Tier 0 River Quay Edging
+            CreateQuayBorder(terrainRoot, "QuayEdge_RiverSouthW", new Vector3(-38f, -0.10f, 53.7f), new Vector3(160f, 0.45f, 0.7f), stoneMat);
+            CreateQuayBorder(terrainRoot, "QuayEdge_RiverSouthE", new Vector3(96f, -0.10f, 53.7f), new Vector3(76f, 0.45f, 0.7f), stoneMat);
+            CreateQuayBorder(terrainRoot, "QuayEdge_RiverNorth", new Vector3(0f, -0.10f, 82.3f), new Vector3(240f, 0.45f, 0.7f), stoneMat);
 
-            // 4 Iconic Walkable & Fly-Under Bridges Crossing the Grand River & East Canal!
+            // Glossy Normal-Mapped Twilight Grand River Water & East Canal Water (exact seamless height & flush T-junction!)
+            CreateWaterPlane(terrainRoot, "Water_GrandAcropolisRiver", new Vector3(0f, -3.25f, 68f), new Vector3(380f, 1f, 32f), riverWaterMat);
+            CreateWaterPlane(terrainRoot, "Water_EastCanal", new Vector3(50f, -3.25f, -27.5f), new Vector3(20f, 1f, 159f), riverWaterMat);
+
+            // 5 Unified 2K-PBR Walkable & Fly-Under Bridges Crossing the River & East Canal!
             PlaceExpansionModel(expModels, "SM_DP_GrandRiverBridge_32m", terrainRoot, new Vector3(0f, 0.0f, 68f), 0f, addMeshCollider: true);
             PlaceExpansionModel(expModels, "SM_DP_IronFootbridge_24m", terrainRoot, new Vector3(-28f, 0.0f, 68f), 0f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_IronFootbridge_24m", terrainRoot, new Vector3(30f, 0.0f, 68f), 0f, addMeshCollider: true);
+            PlaceExpansionModel(expModels, "SM_DP_IronFootbridge_24m", terrainRoot, new Vector3(28f, 0.0f, 68f), 0f, addMeshCollider: true);
             PlaceExpansionModel(expModels, "SM_DP_CanalBridge_18m", terrainRoot, new Vector3(50f, 0.0f, 14f), 0f, addMeshCollider: true);
             PlaceExpansionModel(expModels, "SM_DP_CanalBridge_18m", terrainRoot, new Vector3(50f, 0.0f, -22f), 0f, addMeshCollider: true);
 
-            // 4 Gently Gliding Lantern Canal Steamboats on the Grand River & East Canal!
-            SpawnRiverBoat(expModels, terrainRoot, "RiverBoat_GrandEastbound", new Vector3(-78f, -3.28f, 63f), new Vector3(88f, -3.28f, 63f), 3.1f);
-            SpawnRiverBoat(expModels, terrainRoot, "RiverBoat_GrandWestbound", new Vector3(82f, -3.28f, 73f), new Vector3(-84f, -3.28f, 73f), 2.7f);
-            SpawnRiverBoat(expModels, terrainRoot, "RiverBoat_EastCanalNorth", new Vector3(50f, -3.30f, -68f), new Vector3(50f, -3.30f, 44f), 2.3f);
-            SpawnRiverBoat(expModels, terrainRoot, "RiverBoat_ParkLagoon", new Vector3(-12f, -3.28f, 68f), new Vector3(-92f, -3.28f, 68f), 2.2f);
+            // Bridge Warm Point Lights (casts shimmering golden reflections directly onto the new normal-mapped water!)
+            AddWarmPointLight(terrainRoot, "BridgeWaterRefl_Center", new Vector3(0f, 3.8f, 68f), ParseHex("#FFC060"), 14f, 32f);
+            AddWarmPointLight(terrainRoot, "BridgeWaterRefl_West", new Vector3(-28f, 3.6f, 68f), ParseHex("#FFC060"), 12f, 28f);
+            AddWarmPointLight(terrainRoot, "BridgeWaterRefl_East", new Vector3(28f, 3.6f, 68f), ParseHex("#FFC060"), 12f, 28f);
+            AddWarmPointLight(terrainRoot, "CanalWaterRefl", new Vector3(50f, 3.6f, 14f), ParseHex("#FFC060"), 12f, 26f);
 
-            // Waterfront Promenade Lamps & Riverside Trees along BOTH Riverbanks!
-            for (int x = -84; x <= 92; x += 16)
-            {
-                if (Mathf.Abs(x) < 8 || Mathf.Abs(x + 28) < 5 || Mathf.Abs(x - 30) < 5 || (x > 40 && x < 60)) continue;
-                var sl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", terrainRoot, new Vector3(x, 0.05f, 52.6f), 0f, addSolidBox: true);
-                var nl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", terrainRoot, new Vector3(x, 0.05f, 83.4f), 180f, addSolidBox: true);
-                if (Mathf.Abs(x) <= 68)
-                {
-                    if (sl != null) AddWarmPointLight(sl.transform, "RiverGlow", new Vector3(0f, 4.1f, 0f), ParseHex("#FFB95E"), 5.5f, 16f);
-                    if (nl != null) AddWarmPointLight(nl.transform, "RiverGlow", new Vector3(0f, 4.1f, 0f), ParseHex("#FFB95E"), 5.5f, 16f);
-                }
-                string treePf = (Mathf.Abs(x) % 32 == 0) ? "Props/PF_DP_StreetTree_Autumn" : "Props/PF_DP_StreetTree_Pine";
-                PlaceDpPrefab(treePf, terrainRoot, new Vector3(x + 6f, 0f, 51.5f), x * 13f, addSolidBox: true);
-                PlaceDpPrefab(treePf, terrainRoot, new Vector3(x + 5f, 0f, 84.8f), x * 19f, addSolidBox: true);
-            }
+            // 4 Unified Dieselpunk-Burgundy/Timber Lantern Steamboats cruising the River & Canal!
+            SpawnRiverBoat(expModels, terrainRoot, "RiverBoat_GrandEast", new Vector3(-78f, -3.18f, 63f), new Vector3(88f, -3.18f, 63f), 3.0f);
+            SpawnRiverBoat(expModels, terrainRoot, "RiverBoat_GrandWest", new Vector3(82f, -3.18f, 73f), new Vector3(-84f, -3.18f, 73f), 2.6f);
+            SpawnRiverBoat(expModels, terrainRoot, "RiverBoat_CanalNorth", new Vector3(50f, -3.20f, -68f), new Vector3(50f, -3.20f, 44f), 2.2f);
+            SpawnRiverBoat(expModels, terrainRoot, "RiverBoat_WestReach", new Vector3(-14f, -3.18f, 68f), new Vector3(-96f, -3.18f, 68f), 2.1f);
 
-            // B) DISTRICT 01: Grand Main Boulevard & Tramway (South Z = -44..+48 -> across Grand Bridge -> North Z = +84..+120!)
-            var roadRoot = new GameObject("01_MainBoulevard_And_NorthAvenue").transform;
-            roadRoot.SetParent(townRoot, false);
+            // =========================================================================
+            // B) DISTRICT 01 (TIER 0, Y = 0.0m): South Main Boulevard, Fountain Plaza & Waterfront Quays!
+            // =========================================================================
+            var tier0Root = new GameObject("01_Tier0_LowerBoulevard_And_FountainPlaza").transform;
+            tier0Root.SetParent(townRoot, false);
+
             for (int z = -44; z <= 48; z += 8)
             {
-                PlaceDpPrefab("Civil/PF_DP_CobbleRoad_8m", roadRoot, new Vector3(0f, 0f, z), 0f);
-                StripAllColliders(PlaceDpPrefab("Railway/PF_DP_RailwayTrack_10m", roadRoot, new Vector3(0f, 0.02f, z), 0f));
+                PlaceDpPrefab("Civil/PF_DP_CobbleRoad_8m", tier0Root, new Vector3(0f, 0f, z), 0f);
+                StripAllColliders(PlaceDpPrefab("Railway/PF_DP_RailwayTrack_10m", tier0Root, new Vector3(0f, 0.02f, z), 0f));
             }
-            // Tram tracks cleanly across the Grand River Bridge & North Cathedral Avenue!
-            for (int z = 56; z <= 116; z += 8)
+            // Tram track crosses the Grand River Bridge right to the base of the North Grand Hilltop Staircase (Z=94)!
+            for (int z = 56; z <= 92; z += 8)
             {
-                if (z >= 84) PlaceDpPrefab("Civil/PF_DP_CobbleRoad_8m", roadRoot, new Vector3(0f, 0f, z), 0f);
-                StripAllColliders(PlaceDpPrefab("Railway/PF_DP_RailwayTrack_10m", roadRoot, new Vector3(0f, 0.02f, z), 0f));
+                if (z >= 84) PlaceDpPrefab("Civil/PF_DP_CobbleRoad_8m", tier0Root, new Vector3(0f, 0f, z), 0f);
+                StripAllColliders(PlaceDpPrefab("Railway/PF_DP_RailwayTrack_10m", tier0Root, new Vector3(0f, 0.02f, z), 0f));
             }
-            // Side Plazas & North Cathedral Forecourt
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", roadRoot, new Vector3(-15f, 0.01f, 6f), 0f);
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", roadRoot, new Vector3(-27f, 0.01f, 6f), 0f);
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", roadRoot, new Vector3(16f, 0.01f, 14f), 0f);
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", roadRoot, new Vector3(0f, 0.01f, 108f), 0f);
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", roadRoot, new Vector3(-12f, 0.01f, 108f), 0f);
-            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", roadRoot, new Vector3(12f, 0.01f, 108f), 0f);
 
-            PlaceDpPrefab("Props/PF_DP_SteamPipe_OverheadArch", roadRoot, new Vector3(0f, 0f, -6f), 0f);
-            PlaceDpPrefab("Buildings/PF_DP_TownArchGate", roadRoot, new Vector3(0f, 0f, 18f), 0f, addClimbCollider: true);
-            PlaceDpPrefab("Props/PF_DP_SteamPipe_OverheadArch", roadRoot, new Vector3(0f, 0f, 46f), 0f);
-            PlaceDpPrefab("Buildings/PF_DP_TownArchGate", roadRoot, new Vector3(0f, 0f, 92f), 0f, addClimbCollider: true);
+            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(-15f, 0.01f, 6f), 0f);
+            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(-25f, 0.01f, 6f), 0f);
+            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(16f, 0.01f, 14f), 0f);
+            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", tier0Root, new Vector3(0f, 0.01f, 90f), 0f);
 
-            // C) DISTRICT 02: South-West Old Town, Fountain Plaza, Kiki's Bakery Row, Witch Atelier & Gothic Clocktower!
-            var westRoot = new GameObject("02_SouthWest_FountainBakeryClocktower").transform;
-            westRoot.SetParent(townRoot, false);
+            PlaceDpPrefab("Props/PF_DP_SteamPipe_OverheadArch", tier0Root, new Vector3(0f, 0f, -6f), 0f);
+            PlaceDpPrefab("Buildings/PF_DP_TownArchGate", tier0Root, new Vector3(0f, 0f, 18f), 0f, addClimbCollider: true);
+            PlaceDpPrefab("Props/PF_DP_SteamPipe_OverheadArch", tier0Root, new Vector3(0f, 0f, 46f), 0f);
 
-            // Varied Boulevard West Facades (mixing Mansard, Gothic Gable, Kiki Half-Timbered Bakery & Amsterdam Canal House!)
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", westRoot, new Vector3(-10.2f, 0f, -34f), 90f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", westRoot, new Vector3(-9.8f, 0f, -24.5f), 90f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", westRoot, new Vector3(-9.6f, 0f, -15f), 90f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", westRoot, new Vector3(-10.2f, 0f, -5.8f), 90f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", westRoot, new Vector3(-10.4f, 0f, 17.5f), 90f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", westRoot, new Vector3(-9.6f, 0f, 25.4f), 90f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", westRoot, new Vector3(-9.8f, 0f, 42.5f), 90f, addMeshCollider: true);
+            // 100% Unified 2K PBR Victorian Gothic Houses lining Main Boulevard (West & East)!
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", tier0Root, new Vector3(-9.8f, 0f, -34f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", tier0Root, new Vector3(-10.4f, 0f, -24.5f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", tier0Root, new Vector3(-9.6f, 0f, -15f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", tier0Root, new Vector3(-9.8f, 0f, -6.2f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", tier0Root, new Vector3(-10.4f, 0f, 17.5f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", tier0Root, new Vector3(-9.6f, 0f, 25.4f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", tier0Root, new Vector3(-9.6f, 0f, 43.2f), 90f, addClimbCollider: true);
 
-            // Fountain Square Centerpiece
-            var fountain = PlaceDpPrefab("Props/PF_DP_PlazaFountain", westRoot, new Vector3(-16.5f, 0f, 6.0f), 0f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", tier0Root, new Vector3(9.6f, 0f, -34f), -90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", tier0Root, new Vector3(9.6f, 0f, -24.5f), -90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", tier0Root, new Vector3(9.8f, 0f, -15.5f), -90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", tier0Root, new Vector3(9.6f, 0f, -6.2f), -90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", tier0Root, new Vector3(9.6f, 0f, 2.2f), -90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", tier0Root, new Vector3(10.6f, 0f, 11.0f), -90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", tier0Root, new Vector3(9.8f, 0f, 22.8f), -90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", tier0Root, new Vector3(10.6f, 0f, 43.5f), -90f, addClimbCollider: true);
+
+            // East Canal West-Bank Victorian Row (Tier 0, Y = 0.0m!)
+            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", tier0Root, new Vector3(33.5f, 0f, -30f), -90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", tier0Root, new Vector3(33.5f, 0f, -12f), -90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", tier0Root, new Vector3(33.5f, 0f, 2.5f), -90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", tier0Root, new Vector3(31.5f, 0f, 42.5f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", tier0Root, new Vector3(20.5f, 0f, 43.5f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", tier0Root, new Vector3(-20.5f, 0f, 43.5f), 180f, addClimbCollider: true);
+
+            // Fountain Square Centerpiece (Y = 0.0m)
+            var fountain = PlaceDpPrefab("Props/PF_DP_PlazaFountain", tier0Root, new Vector3(-17.5f, 0f, 6.0f), 0f, addClimbCollider: true);
             if (fountain != null)
             {
                 AddParticleEffect(fountain.transform, "FountainWaterSpray", new Vector3(0f, 3.85f, 0f),
@@ -239,12 +239,34 @@ namespace CityCourier.Editor
                 AddWarmPointLight(fountain.transform, "FountainGlow", new Vector3(0f, 4.4f, 0f), ParseHex("#8AEBFF"), 4.5f, 14f);
             }
 
-            var workshop = PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", westRoot, new Vector3(-28.5f, 0f, 6.0f), 90f, addClimbCollider: true);
-            var clocktower = PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", westRoot, new Vector3(-23.5f, 0f, 19.5f), 32f, addClimbCollider: true);
-            if (clocktower != null)
+            // =========================================================================
+            // C) DISTRICT 02 (TIER 1, Y = +4.0m): WEST CLOCKTOWER & WITCH ATELIER HILLSIDE TERRACE!
+            //    Connected naturally from Fountain Plaza (Y=0) by 2 Grand Walkable Stone Staircases + Retaining Walls!
+            // =========================================================================
+            var westHillRoot = new GameObject("02_Tier1_WestClocktowerHill_4m").transform;
+            westHillRoot.SetParent(townRoot, false);
+
+            // Continuous Stone Retaining Wall along X = -32m separating Tier 0 Plaza (0m) from West Hill (+4m)!
+            for (int z = -40; z <= 40; z += 8)
             {
-                AddWarmPointLight(clocktower.transform, "ClockFaceLight", new Vector3(0f, 19.8f, 4.5f), ParseHex("#FFCC72"), 12f, 28f);
-                var cwGear = PlaceDpPrefab("Props/PF_DP_GearCluster_Wall", clocktower.transform, new Vector3(0f, 13.8f, 3.25f), 0f);
+                if (z == 8 || z == -16) continue; // Leave openings for our 2 Grand Walkable Stone Staircases!
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", westHillRoot, new Vector3(-32.0f, 0f, z), 90f);
+            }
+            // 2 Walkable Grand Stone Staircases climbing West (-X) from Y=0 -> Y=+4.0m!
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", westHillRoot, new Vector3(-30.0f, 0f, 8.0f), 90f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", westHillRoot, new Vector3(-30.0f, 0f, -16.0f), 90f);
+
+            // Paved Hilltop Terrace Squares & Unified 2K PBR Gothic Buildings perched at Y = +4.0m!
+            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", westHillRoot, new Vector3(-40f, 4.0f, 6f), 0f);
+            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", westHillRoot, new Vector3(-40f, 4.0f, 18f), 0f);
+            PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", westHillRoot, new Vector3(-40f, 4.0f, -16f), 0f);
+
+            var workshop = PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", westHillRoot, new Vector3(-48f, 4.0f, 6.0f), 90f, addClimbCollider: true);
+            var westClock = PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", westHillRoot, new Vector3(-41f, 4.0f, 20.0f), 32f, addClimbCollider: true);
+            if (westClock != null)
+            {
+                AddWarmPointLight(westClock.transform, "ClockFaceLight", new Vector3(0f, 19.8f, 4.5f), ParseHex("#FFCC72"), 12f, 28f);
+                var cwGear = PlaceDpPrefab("Props/PF_DP_GearCluster_Wall", westClock.transform, new Vector3(0f, 13.8f, 3.25f), 0f);
                 if (cwGear != null) cwGear.AddComponent<RotatingClockworkGear>().DegreesPerSecond = 24f;
             }
             if (workshop != null)
@@ -252,161 +274,139 @@ namespace CityCourier.Editor
                 var wsGear = PlaceDpPrefab("Props/PF_DP_GearCluster_Wall", workshop.transform, new Vector3(4.3f, 5.8f, 2.2f), 90f);
                 if (wsGear != null) wsGear.AddComponent<RotatingClockworkGear>().DegreesPerSecond = -34f;
             }
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", westHillRoot, new Vector3(-48f, 4.0f, -8f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", westHillRoot, new Vector3(-48f, 4.0f, -20f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", westHillRoot, new Vector3(-42f, 4.0f, 36f), 145f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", westHillRoot, new Vector3(-56f, 4.0f, 38f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", westHillRoot, new Vector3(-66f, 4.0f, 26f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", westHillRoot, new Vector3(-66f, 4.0f, 10f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", westHillRoot, new Vector3(-66f, 4.0f, -12f), 90f, addClimbCollider: true);
+            // West Hilltop Terrace Streetlamps!
+            for (int z = -28; z <= 32; z += 16)
+            {
+                var wl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", westHillRoot, new Vector3(-34.2f, 4.0f, z), 90f, addSolidBox: true);
+                if (wl != null) AddWarmPointLight(wl.transform, "HillLamp", new Vector3(0f, 4.1f, 0f), ParseHex("#FFB95E"), 6.5f, 16f);
+            }
 
-            // Expanded South-West Quarter (more varied charming European streets & riverfront canal houses!)
-            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", westRoot, new Vector3(-26.5f, 0f, -5.5f), 180f);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", westRoot, new Vector3(-24f, 0f, -18f), 0f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", westRoot, new Vector3(-35f, 0f, -18f), 0f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", westRoot, new Vector3(-44f, 0f, -6f), 90f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", westRoot, new Vector3(-44f, 0f, 8f), 90f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", westRoot, new Vector3(-44f, 0f, 22f), 90f, addMeshCollider: true);
-            // South-West Riverfront Colorful Canal Row facing the Grand River (+Z)!
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", westRoot, new Vector3(-42f, 0f, 44f), 180f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", westRoot, new Vector3(-52f, 0f, 44f), 180f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", westRoot, new Vector3(-63f, 0f, 43f), 180f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", westRoot, new Vector3(-18f, 0f, 44f), 180f, addMeshCollider: true);
+            // =========================================================================
+            // D) DISTRICT 03 (TIER 1, Y = +4.0m): NORTH MID-HILL RIVERVIEW TERRACE!
+            //    Grand Stone Retaining Wall + 3 Walkable Stone Staircases rising from North Waterfront (0m -> +4m)!
+            // =========================================================================
+            var northTier1 = new GameObject("03_Tier1_NorthMidHillTerrace_4m").transform;
+            northTier1.SetParent(townRoot, false);
 
-            // D) DISTRICT 03: South-East Boulevard, Steampunk Boiler Works & East Canal Waterfront!
-            var eastRoot = new GameObject("03_SouthEast_CanalDistrict_And_BoilerWorks").transform;
-            eastRoot.SetParent(townRoot, false);
+            for (int x = -64; x <= 64; x += 8)
+            {
+                if (x == 0 || x == -24 || x == 24) continue; // Openings for 3 Grand Walkable Staircases!
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier1, new Vector3(x, 0f, 100.0f), 180f);
+            }
+            // 3 Grand Walkable Stone Staircases climbing North (+Z) from Riverfront (Y=0) -> Mid-Hill Terrace (Y=+4m)!
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(0f, 0f, 98.0f), 180f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(-24f, 0f, 98.0f), 180f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier1, new Vector3(24f, 0f, 98.0f), 180f);
 
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", eastRoot, new Vector3(9.8f, 0f, -34f), -90f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", eastRoot, new Vector3(9.6f, 0f, -24.5f), -90f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", eastRoot, new Vector3(9.8f, 0f, -15.5f), -90f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", eastRoot, new Vector3(10.2f, 0f, -6.0f), -90f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", eastRoot, new Vector3(9.6f, 0f, 2.5f), -90f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", eastRoot, new Vector3(10.6f, 0f, 11.2f), -90f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", eastRoot, new Vector3(9.8f, 0f, 22.8f), -90f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", eastRoot, new Vector3(9.6f, 0f, 43.2f), -90f, addClimbCollider: true);
+            // Grand Arch Gate welcoming the Witch at the top of the Central North Staircase!
+            PlaceDpPrefab("Buildings/PF_DP_TownArchGate", northTier1, new Vector3(0f, 4.0f, 105.5f), 0f, addClimbCollider: true);
+            for (int x = -36; x <= 36; x += 12)
+                PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", northTier1, new Vector3(x, 4.0f, 112f), 0f);
 
-            // West Bank of East Canal (colorful Amsterdam Canal Houses looking across the water!)
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", eastRoot, new Vector3(33.5f, 0f, -32f), -90f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", eastRoot, new Vector3(33.0f, 0f, -12f), -90f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", eastRoot, new Vector3(33.5f, 0f, 2.5f), -90f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", eastRoot, new Vector3(33.5f, 0f, 43.5f), 180f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", eastRoot, new Vector3(22.5f, 0f, 44f), 180f, addMeshCollider: true);
+            // Rich Unified 2K PBR Victorian Gothic Street Fronts overlooking the River at Y = +4.0m!
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northTier1, new Vector3(-14f, 4.0f, 109f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", northTier1, new Vector3(-42f, 4.0f, 109f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", northTier1, new Vector3(-56f, 4.0f, 110f), 165f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", northTier1, new Vector3(-68f, 4.0f, 112f), 150f, addClimbCollider: true);
 
-            // Far East Quarter (Across the East Canal Bridges! X = +66..+105!)
-            var factory = PlaceDpPrefab("Buildings/PF_DP_BoilerFactory_Hall", eastRoot, new Vector3(74f, 0f, 14f), 90f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northTier1, new Vector3(14f, 4.0f, 109f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", northTier1, new Vector3(42f, 4.0f, 109f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", northTier1, new Vector3(54f, 4.0f, 109f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", northTier1, new Vector3(66f, 4.0f, 112f), -155f, addClimbCollider: true);
+
+            // Terrace edge gas lamps & autumn/pine trees
+            for (int x = -54; x <= 54; x += 18)
+            {
+                var nl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", northTier1, new Vector3(x, 4.0f, 102.2f), 180f, addSolidBox: true);
+                if (nl != null) AddWarmPointLight(nl.transform, "NorthTerraceLamp", new Vector3(0f, 4.1f, 0f), ParseHex("#FFB95E"), 7.0f, 18f);
+                PlaceDpPrefab(Mathf.Abs(x) % 36 == 0 ? "Props/PF_DP_StreetTree_Autumn" : "Props/PF_DP_StreetTree_Pine",
+                    northTier1, new Vector3(x + 7f, 4.0f, 104.5f), x * 21f, addSolidBox: true);
+            }
+
+            // =========================================================================
+            // E) DISTRICT 04 (TIER 2, Y = +8.0m): UPPER ACROPOLIS TWIN-CLOCKTOWER GOTHIC CITADEL!
+            //    100% Unified 2K-PBR Kitbashed Grand Citadel crowning the +8m Hilltop Plaza!
+            // =========================================================================
+            var northTier2 = new GameObject("04_Tier2_UpperAcropolisCitadel_8m").transform;
+            northTier2.SetParent(townRoot, false);
+
+            for (int x = -48; x <= 48; x += 8)
+            {
+                if (x == -8 || x == 8) continue; // Twin Grand Staircases ascending from +4m -> +8m!
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", northTier2, new Vector3(x, 4.0f, 128.0f), 180f);
+            }
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier2, new Vector3(-8f, 4.0f, 126.0f), 180f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", northTier2, new Vector3(8f, 4.0f, 126.0f), 180f);
+
+            for (int x = -24; x <= 24; x += 12)
+                for (int z = 136; z <= 160; z += 12)
+                    PlaceDpPrefab("Civil/PF_DP_CobblePlaza_12m", northTier2, new Vector3(x, 8.0f, z), 0f);
+
+            // Hilltop Grand Fountain centerpiece at Y = +8.0m!
+            var hillFountain = PlaceDpPrefab("Props/PF_DP_PlazaFountain", northTier2, new Vector3(0f, 8.0f, 141f), 0f, addClimbCollider: true);
+            if (hillFountain != null)
+            {
+                AddParticleEffect(hillFountain.transform, "CitadelFountainSpray", new Vector3(0f, 3.85f, 0f),
+                    ParseHex("#8BEBFF"), ParseHex("#FFFFFF"), 0.16f, 2.5f, 40f, 0.35f, 1.35f, gravity: 0.45f);
+                AddWarmPointLight(hillFountain.transform, "CitadelFountainGlow", new Vector3(0f, 4.6f, 0f), ParseHex("#8AEBFF"), 6.5f, 18f);
+            }
+
+            // 100% UNIFIED 2K PBR GRAND GOTHIC CITADEL (Kitbashed cleanly from our high-detail Dieselpunk landmarks!)
+            var citadelHall = PlaceDpPrefab("Buildings/PF_DP_BoilerFactory_Hall", northTier2, new Vector3(0f, 8.0f, 158f), 0f, addClimbCollider: true);
+            if (citadelHall != null) citadelHall.transform.localScale = new Vector3(1.22f, 1.28f, 1.18f);
+            PlaceDpPrefab("Buildings/PF_DP_TownArchGate", northTier2, new Vector3(0f, 8.0f, 150.5f), 0f, addClimbCollider: true);
+
+            // Twin 32m Gothic Clocktowers flanking the Hilltop Citadel (rising 41m above the River Valley!!)
+            var ctLeft = PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", northTier2, new Vector3(-14.5f, 8.0f, 154f), 180f, addClimbCollider: true);
+            var ctRight = PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", northTier2, new Vector3(14.5f, 8.0f, 154f), 180f, addClimbCollider: true);
+            foreach (var ct in new[] { ctLeft, ctRight })
+            {
+                if (ct == null) continue;
+                AddWarmPointLight(ct.transform, "CitadelClockGlow", new Vector3(0f, 20.5f, 4.8f), ParseHex("#FFD078"), 15f, 34f);
+                var g = PlaceDpPrefab("Props/PF_DP_GearCluster_Wall", ct.transform, new Vector3(0f, 13.8f, 3.25f), 0f);
+                if (g != null) g.AddComponent<RotatingClockworkGear>().DegreesPerSecond = (ct == ctLeft) ? 22f : -22f;
+            }
+            // Flanking Guild Turrets & Workshops along the +8m Hilltop!
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northTier2, new Vector3(-26f, 8.0f, 148f), 150f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northTier2, new Vector3(26f, 8.0f, 148f), -150f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", northTier2, new Vector3(-38f, 8.0f, 142f), 135f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", northTier2, new Vector3(38f, 8.0f, 142f), -135f, addClimbCollider: true);
+
+            // =========================================================================
+            // F) DISTRICT 05 (TIER 1, Y = +4.0m): EAST BOILER WORKS HILLSIDE RIDGE (Across East Canal)!
+            // =========================================================================
+            var eastHill = new GameObject("05_Tier1_EastBoilerRidge_4m").transform;
+            eastHill.SetParent(townRoot, false);
+
+            for (int z = -36; z <= 40; z += 8)
+            {
+                if (z == 12 || z == -20) continue; // Openings for 2 Walkable East Ridge Staircases!
+                PlaceDpPrefab("Civil/PF_DP_RetainingWall_8m", eastHill, new Vector3(68.0f, 0f, z), -90f);
+            }
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", eastHill, new Vector3(66.0f, 0f, 12.0f), -90f);
+            PlaceDpPrefab("Civil/PF_DP_StoneStaircase_Wide", eastHill, new Vector3(66.0f, 0f, -20.0f), -90f);
+
+            var factory = PlaceDpPrefab("Buildings/PF_DP_BoilerFactory_Hall", eastHill, new Vector3(82f, 4.0f, 14f), 90f, addClimbCollider: true);
             if (factory != null)
             {
                 AddParticleEffect(factory.transform, "FactorySmokestackPlume", new Vector3(4.8f, 19.2f, 3.4f),
                     new Color(0.75f, 0.72f, 0.78f, 0.38f), new Color(0.35f, 0.36f, 0.42f, 0f), 1.4f, 4.2f, 16f, 0.9f, 5.5f, gravity: -0.08f);
             }
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", eastRoot, new Vector3(66.5f, 0f, -32f), 90f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", eastRoot, new Vector3(66.5f, 0f, -10f), 90f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", eastRoot, new Vector3(66.5f, 0f, 43f), 180f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", eastRoot, new Vector3(78f, 0f, 43f), 180f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", eastRoot, new Vector3(84f, 0f, -12f), -35f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", eastHill, new Vector3(82f, 4.0f, -14f), -55f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", eastHill, new Vector3(78f, 4.0f, 38f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", eastHill, new Vector3(88f, 4.0f, 38f), 180f, addClimbCollider: true);
+            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", eastHill, new Vector3(78f, 4.0f, -28f), 90f, addClimbCollider: true);
 
-            // E) DISTRICT 04: NORTH BANK GRAND CATHEDRAL QUARTER & ASTROLABE OBSERVATORY (Z = +86..+155)!
-            var northRoot = new GameObject("04_NorthBank_GrandCathedral_And_Observatory").transform;
-            northRoot.SetParent(townRoot, false);
-
-            // Towering 48m Twin-Spire Grand Gothic Cathedral crowning the end of Main Boulevard across the River (faces South toward Bridge!)
-            var cathedral = PlaceExpansionModel(expModels, "SM_DP_GrandCathedral_Spire", northRoot, new Vector3(0f, 0f, 136f), 180f, addMeshCollider: true);
-            if (cathedral != null)
-            {
-                AddWarmPointLight(cathedral.transform, "RoseWindowGlow", new Vector3(0f, 16.5f, 15.5f), ParseHex("#FF8AA8"), 18f, 38f);
-                AddWarmPointLight(cathedral.transform, "CathedralPortalGlow", new Vector3(0f, 6.0f, 15.5f), ParseHex("#FFD080"), 14f, 30f);
-            }
-
-            // North Avenue Flanking Canal Houses, Bakeries & Gothic Shops!
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", northRoot, new Vector3(-11.5f, 0f, 92f), 90f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", northRoot, new Vector3(-11.5f, 0f, 102f), 90f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northRoot, new Vector3(-18f, 0f, 114f), 45f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", northRoot, new Vector3(11.5f, 0f, 92f), -90f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", northRoot, new Vector3(11.5f, 0f, 102f), -90f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northRoot, new Vector3(18f, 0f, 114f), -45f, addClimbCollider: true);
-
-            // Mage Astrolabe Copper-Dome Observatory overlooking the North-East Riverbank!
-            var obs = PlaceExpansionModel(expModels, "SM_DP_CopperDome_Observatory_H", northRoot, new Vector3(38f, 0f, 106f), 155f, addMeshCollider: true);
-            if (obs != null)
-                AddWarmPointLight(obs.transform, "ObservatoryCelestialGlow", new Vector3(0f, 21f, 0f), ParseHex("#8CEBFF"), 16f, 34f);
-
-            // North-East Riverfront Townhouses & Dense Outer Skyline Quarters!
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", northRoot, new Vector3(56f, 0f, 92f), 180f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", northRoot, new Vector3(67f, 0f, 92f), 180f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", northRoot, new Vector3(78f, 0f, 92f), 180f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", northRoot, new Vector3(89f, 0f, 92f), 180f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_CornerTurret_C", northRoot, new Vector3(102f, 0f, 94f), -135f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", northRoot, new Vector3(58f, 0f, 116f), -90f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", northRoot, new Vector3(44f, 0f, 134f), 180f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", northRoot, new Vector3(72f, 0f, 122f), -90f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_Mansard_Shop_A", northRoot, new Vector3(88f, 0f, 124f), 180f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_GothicGable_B", northRoot, new Vector3(28f, 0f, 148f), 180f, addClimbCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_TallBrick_D", northRoot, new Vector3(-28f, 0f, 148f), 180f, addClimbCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", northRoot, new Vector3(-42f, 0f, 148f), 180f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", northRoot, new Vector3(-56f, 0f, 144f), 140f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_ClockTower_Gothic", northRoot, new Vector3(68f, 0f, 144f), -25f, addClimbCollider: true);
-
-            // Outer South-West, South-East & Far-West Dense European Neighborhoods (300m sprawling skyline!)
-            for (int i = 0; i < 6; i++)
-            {
-                float wx = -58f - i * 11f;
-                PlaceExpansionModel(expModels, (i % 2 == 0) ? "SM_DP_TimberFrame_Bakery_F" : "SM_DP_SteppedGable_CanalHouse_G",
-                    northRoot, new Vector3(wx, 0f, 44f), 0f, addMeshCollider: true);
-                PlaceDpPrefab((i % 2 == 0) ? "Buildings/PF_DP_House_Mansard_Shop_A" : "Buildings/PF_DP_House_GothicGable_B",
-                    northRoot, new Vector3(wx, 0f, 14f), 90f, addClimbCollider: true);
-                PlaceDpPrefab((i % 2 == 0) ? "Buildings/PF_DP_House_TallBrick_D" : "Buildings/PF_DP_House_CornerTurret_C",
-                    northRoot, new Vector3(wx, 0f, -18f), 0f, addClimbCollider: true);
-                PlaceDpPrefab((i % 2 == 0) ? "Props/PF_DP_StreetTree_Autumn" : "Props/PF_DP_StreetTree_Pine",
-                    northRoot, new Vector3(wx + 4f, 0f, -34f), i * 33f, addSolidBox: true);
-            }
-            for (int i = 0; i < 5; i++)
-            {
-                float ex = 78f + i * 11f;
-                PlaceExpansionModel(expModels, (i % 2 == 0) ? "SM_DP_SteppedGable_CanalHouse_G" : "SM_DP_TimberFrame_Bakery_F",
-                    northRoot, new Vector3(ex, 0f, -34f), 0f, addMeshCollider: true);
-                PlaceDpPrefab((i % 2 == 0) ? "Buildings/PF_DP_House_Mansard_Shop_A" : "Buildings/PF_DP_House_TallBrick_D",
-                    northRoot, new Vector3(ex, 0f, 43f), 0f, addClimbCollider: true);
-            }
-            // Extra lush trees framing outer squares
-            for (int x = -96; x <= 96; x += 24)
-            {
-                PlaceDpPrefab((Mathf.Abs(x) % 48 == 0) ? "Props/PF_DP_StreetTree_Autumn" : "Props/PF_DP_StreetTree_Pine",
-                    northRoot, new Vector3(x, 0f, 158f), x * 11f, addSolidBox: true);
-                PlaceDpPrefab((Mathf.Abs(x) % 48 == 0) ? "Props/PF_DP_StreetTree_Pine" : "Props/PF_DP_StreetTree_Autumn",
-                    northRoot, new Vector3(x, 0f, -52f), x * 17f, addSolidBox: true);
-            }
-
-            // F) DISTRICT 05: NORTH-WEST BOTANICAL GLASSHOUSE PARK & SPINNING RIVERSIDE WINDMILL!
-            var parkRoot = new GameObject("05_NorthWest_BotanicalPark_And_Windmill").transform;
-            parkRoot.SetParent(townRoot, false);
-
-            // Iconic 24m Spinning Riverside Windmill facing South-East across the Grand River & Iron Footbridge!
-            var windmill = PlaceExpansionModel(expModels, "SM_DP_Riverside_Windmill_Tower", parkRoot, new Vector3(-44f, 0f, 96f), 152f, addMeshCollider: true);
-            if (windmill != null)
-            {
-                var sails = PlaceExpansionModel(expModels, "SM_DP_Windmill_Sails", windmill.transform, new Vector3(0f, 17.8f, 4.95f), 0f, addMeshCollider: false);
-                if (sails != null)
-                {
-                    var rot = sails.AddComponent<RotatingClockworkGear>();
-                    rot.LocalAxis = Vector3.forward;
-                    rot.DegreesPerSecond = 16f;
-                }
-                AddWarmPointLight(windmill.transform, "WindmillWarmGlow", new Vector3(0f, 9f, 5.5f), ParseHex("#FFD078"), 10f, 22f);
-            }
-
-            // Luminous Victorian Botanical Glass Conservatory in the Park!
-            var glasshouse = PlaceExpansionModel(expModels, "SM_DP_Victorian_GlassConservatory", parkRoot, new Vector3(-34f, 0f, 122f), 162f, addMeshCollider: true);
-            if (glasshouse != null)
-                AddWarmPointLight(glasshouse.transform, "ConservatoryEmeraldGlow", new Vector3(0f, 6.5f, 0f), ParseHex("#6CFFE8"), 14f, 28f);
-
-            // Park Trees, Benches & West North-Bank Cottages
-            PlaceExpansionModel(expModels, "SM_DP_TimberFrame_Bakery_F", parkRoot, new Vector3(-64f, 0f, 94f), 15f, addMeshCollider: true);
-            PlaceExpansionModel(expModels, "SM_DP_SteppedGable_CanalHouse_G", parkRoot, new Vector3(-75f, 0f, 102f), 45f, addMeshCollider: true);
-            PlaceDpPrefab("Buildings/PF_DP_House_WitchWorkshop_E", parkRoot, new Vector3(-64f, 0f, 120f), 65f, addClimbCollider: true);
-            for (int i = 0; i < 6; i++)
-            {
-                float px = -22f - i * 8.5f;
-                float pz = 104f + (i % 2) * 8f;
-                PlaceDpPrefab(i % 2 == 0 ? "Props/PF_DP_StreetTree_Autumn" : "Props/PF_DP_StreetTree_Pine", parkRoot, new Vector3(px, 0f, pz), i * 47f, addSolidBox: true);
-            }
-            PlaceDpPrefab("Props/PF_DP_ParkBench_Victorian", parkRoot, new Vector3(-28f, 0f, 90f), 0f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_ParkBench_Victorian", parkRoot, new Vector3(-38f, 0f, 108f), 140f, addSolidBox: true);
-
-            // G) DISTRICT 06: 240m Elevated Cross-Town Stone Arch Viaduct + Moving 999 Train & Extended Old Tram!
+            // =========================================================================
+            // G) DISTRICT 06: 240m Elevated Cross-Town 999 Viaduct + Moving Train & Extended Tram!
+            // =========================================================================
             var railRoot = new GameObject("06_ElevatedViaduct_And_MovingTrains").transform;
             railRoot.SetParent(townRoot, false);
             for (int x = -112; x <= 112; x += 16)
@@ -418,7 +418,6 @@ namespace CityCourier.Editor
             if (station != null)
                 AddWarmPointLight(station.transform, "StationWarmLight", new Vector3(0f, 4.2f, 0f), ParseHex("#FFC870"), 9f, 22f);
 
-            // Galaxy Express 999 Steam Train thundering across the entire 240m skyline!
             var trainRoot = new GameObject("Moving_GalaxyExpress999_Train");
             trainRoot.transform.SetParent(railRoot, false);
             trainRoot.transform.position = new Vector3(-6f, 8.95f, 32f);
@@ -443,7 +442,7 @@ namespace CityCourier.Editor
             trainMover.WhistleSource = whistleSrc;
             trainMover.WhistleClip = LoadAudio("SFX_DP_SteamLocomotive_Whistle.wav");
 
-            // Old Tram cruising ALL THE WAY across the Grand River Bridge to the North Cathedral Square!
+            // Old Tram cruising smoothly from South Boulevard across the Grand River Bridge to North Plaza!
             var tramGo = PlaceDpPrefab("Vehicles/PF_DP_OldTram_Chibitic", railRoot, new Vector3(0f, 0.56f, 5f), 0f);
             if (tramGo != null)
             {
@@ -452,43 +451,92 @@ namespace CityCourier.Editor
                 AddWarmPointLight(tramGo.transform, "TramHeadlightFront", new Vector3(0f, 1.6f, 4.8f), ParseHex("#FFD480"), 9f, 18f);
                 var tramMover = tramGo.AddComponent<MovingOldTram>();
                 tramMover.PointA = new Vector3(0f, 0.56f, -34f);
-                tramMover.PointB = new Vector3(0f, 0.56f, 104f);
-                tramMover.Speed = 7.4f;
+                tramMover.PointB = new Vector3(0f, 0.56f, 88f);
+                tramMover.Speed = 7.0f;
                 var bellSrc = tramGo.AddComponent<AudioSource>();
                 bellSrc.spatialBlend = 0.75f; bellSrc.maxDistance = 60f;
                 tramMover.BellSource = bellSrc;
                 tramMover.BellClip = LoadAudio("SFX_DP_OldTram_BrassBell.wav");
             }
 
-            // H) Street Dressing & Poly Haven CC0 Studio Props!
-            var propsRoot = new GameObject("07_StreetDressing_And_CC0_Props").transform;
+            // =========================================================================
+            // H) STREET DRESSING, RIVERSIDE LAMPS, HILLSIDE GROVES & POLY HAVEN CC0 PROPS!
+            // =========================================================================
+            var propsRoot = new GameObject("07_StreetDressing_HillsideForest_And_CC0_Props").transform;
             propsRoot.SetParent(townRoot, false);
 
-            for (int z = -34; z <= 112; z += 14)
+            for (int z = -34; z <= 46; z += 14)
             {
-                if (z >= 48 && z <= 84) continue; // Bridge has its own built-in brass gas lamps!
                 var lLamp = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", propsRoot, new Vector3(-4.3f, 0.16f, z), 90f, addSolidBox: true);
                 var rLamp = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", propsRoot, new Vector3(4.3f, 0.16f, z), 90f, addSolidBox: true);
-                if (z >= -24 && z <= 102)
+                if (lLamp != null) AddWarmPointLight(lLamp.transform, "GasGlow", new Vector3(0f, 4.15f, 0f), ParseHex("#FFB95E"), 6.0f, 15f);
+                if (rLamp != null) AddWarmPointLight(rLamp.transform, "GasGlow", new Vector3(0f, 4.15f, 0f), ParseHex("#FFB95E"), 6.0f, 15f);
+            }
+            // Waterfront Quay Gas Lamps & Trees reflecting right onto the river water!
+            for (int x = -76; x <= 84; x += 16)
+            {
+                if (Mathf.Abs(x) < 8 || Mathf.Abs(x + 28) < 5 || Mathf.Abs(x - 28) < 5 || (x > 40 && x < 60)) continue;
+                var sl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", propsRoot, new Vector3(x, 0.05f, 52.6f), 0f, addSolidBox: true);
+                var nl = PlaceDpPrefab("Props/PF_DP_VictorianLamp_Double", propsRoot, new Vector3(x, 0.05f, 83.4f), 180f, addSolidBox: true);
+                if (Mathf.Abs(x) <= 64)
                 {
-                    if (lLamp != null) AddWarmPointLight(lLamp.transform, "GasGlow", new Vector3(0f, 4.15f, 0f), ParseHex("#FFB95E"), 6.0f, 15f);
-                    if (rLamp != null) AddWarmPointLight(rLamp.transform, "GasGlow", new Vector3(0f, 4.15f, 0f), ParseHex("#FFB95E"), 6.0f, 15f);
+                    if (sl != null) AddWarmPointLight(sl.transform, "RiverBankGlow", new Vector3(0f, 4.1f, 0f), ParseHex("#FFB95E"), 6.5f, 18f);
+                    if (nl != null) AddWarmPointLight(nl.transform, "RiverBankGlow", new Vector3(0f, 4.1f, 0f), ParseHex("#FFB95E"), 6.5f, 18f);
+                }
+                string tf = (Mathf.Abs(x) % 32 == 0) ? "Props/PF_DP_StreetTree_Autumn" : "Props/PF_DP_StreetTree_Pine";
+                PlaceDpPrefab(tf, propsRoot, new Vector3(x + 6f, 0f, 51.2f), x * 13f, addSolidBox: true);
+                PlaceDpPrefab(tf, propsRoot, new Vector3(x + 5f, 0f, 85.0f), x * 19f, addSolidBox: true);
+            }
+
+            // Natural Organic Rolling Hillside Pine & Autumn Forests + Hilltop Houses framing the entire horizon!
+            var rng = new System.Random(2026);
+            string[] housePool = {
+                "Buildings/PF_DP_House_Mansard_Shop_A",
+                "Buildings/PF_DP_House_GothicGable_B",
+                "Buildings/PF_DP_House_CornerTurret_C",
+                "Buildings/PF_DP_House_TallBrick_D"
+            };
+            // Sprinkle natural hillside cottages along outer slopes (snapped cleanly to exact sculpted terrain height!)
+            Vector2[] hillHouseCoords = {
+                new Vector2(-82, 98), new Vector2(-94, 114), new Vector2(-76, 134), new Vector2(-62, 152),
+                new Vector2(82, 100), new Vector2(96, 118), new Vector2(76, 138), new Vector2(58, 156),
+                new Vector2(-84, 24), new Vector2(-88, -6), new Vector2(-78, -32),
+                new Vector2(100, 26), new Vector2(102, -4), new Vector2(92, -36),
+                new Vector2(-30, -52), new Vector2(26, -54), new Vector2(0, 178)
+            };
+            for (int i = 0; i < hillHouseCoords.Length; i++)
+            {
+                float hx = hillHouseCoords[i].x;
+                float hz = hillHouseCoords[i].y;
+                float hy = EvaluateTerrainHeight(hx, hz) - 0.6f; // Embed foundation cleanly into hillside slope!
+                PlaceDpPrefab(housePool[i % housePool.Length], propsRoot, new Vector3(hx, hy, hz), (i * 53f) % 360f, addClimbCollider: true);
+            }
+            // Lush Twilight Pine & Autumn Forest Trees blanketing the surrounding rolling hills!
+            for (int i = 0; i < 135; i++)
+            {
+                float angle = (float)(rng.NextDouble() * Math.PI * 2.0);
+                float radius = 82f + (float)(rng.NextDouble() * 105f);
+                float tx = Mathf.Cos(angle) * radius;
+                float tz = 52f + Mathf.Sin(angle) * radius;
+                if (tz > 44f && tz < 90f) continue; // Keep wide river valley clear!
+                if (tx > 36f && tx < 64f && tz < 56f) continue; // Keep east canal clear!
+                float ty = EvaluateTerrainHeight(tx, tz) - 0.30f;
+                string treePf = (i % 3 == 0) ? "Props/PF_DP_StreetTree_Autumn" : "Props/PF_DP_StreetTree_Pine";
+                var treeGo = PlaceDpPrefab(treePf, propsRoot, new Vector3(tx, ty, tz), (float)(rng.NextDouble() * 360.0), addSolidBox: false);
+                if (treeGo != null)
+                {
+                    float sc = 1.15f + (float)(rng.NextDouble() * 0.85f);
+                    treeGo.transform.localScale = Vector3.one * sc;
                 }
             }
-            PlaceDpPrefab("Props/PF_DP_StreetTree_Autumn", propsRoot, new Vector3(-10.2f, 0f, -2.5f), 15f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_StreetTree_Pine", propsRoot, new Vector3(-21.5f, 0f, 1.0f), 45f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_StreetTree_Autumn", propsRoot, new Vector3(-21.8f, 0f, 11.2f), 110f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_StreetTree_Pine", propsRoot, new Vector3(5.6f, 0f, 15.2f), 25f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_StreetTree_Autumn", propsRoot, new Vector3(5.6f, 0f, -10.5f), 85f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_StreetTree_Pine", propsRoot, new Vector3(-5.6f, 0f, 38.5f), 140f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_StreetTree_Autumn", propsRoot, new Vector3(5.6f, 0f, 39.5f), 10f, addSolidBox: true);
 
-            PlaceDpPrefab("Props/PF_DP_MarketStall_Awning", propsRoot, new Vector3(-10.8f, 0f, 6.2f), 90f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_MarketStall_Awning", propsRoot, new Vector3(-10.8f, 0f, 10.6f), 90f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_MarketStall_Awning", propsRoot, new Vector3(22f, 0f, 94f), 0f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_MarketStall_Awning", propsRoot, new Vector3(-19f, 0f, 94f), 0f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_ParkBench_Victorian", propsRoot, new Vector3(-16.5f, 0f, 1.2f), 0f, addSolidBox: true);
-            PlaceDpPrefab("Props/PF_DP_ParkBench_Victorian", propsRoot, new Vector3(-16.5f, 0f, 10.8f), 180f, addSolidBox: true);
+            // Street life storytelling props & Poly Haven CC0 studio scans
+            PlaceDpPrefab("Props/PF_DP_MarketStall_Awning", propsRoot, new Vector3(-11.2f, 0f, 6.2f), 90f, addSolidBox: true);
+            PlaceDpPrefab("Props/PF_DP_MarketStall_Awning", propsRoot, new Vector3(-11.2f, 0f, 10.6f), 90f, addSolidBox: true);
+            PlaceDpPrefab("Props/PF_DP_MarketStall_Awning", propsRoot, new Vector3(-16f, 4.0f, 118f), 90f, addSolidBox: true);
+            PlaceDpPrefab("Props/PF_DP_MarketStall_Awning", propsRoot, new Vector3(16f, 4.0f, 118f), -90f, addSolidBox: true);
+            PlaceDpPrefab("Props/PF_DP_ParkBench_Victorian", propsRoot, new Vector3(-17.5f, 0f, 1.2f), 0f, addSolidBox: true);
+            PlaceDpPrefab("Props/PF_DP_ParkBench_Victorian", propsRoot, new Vector3(-17.5f, 0f, 10.8f), 180f, addSolidBox: true);
             PlaceDpPrefab("Props/PF_DP_WoodenHandcart", propsRoot, new Vector3(4.9f, 0.16f, -2.5f), -24f, addSolidBox: true);
             PlaceDpPrefab("Props/PF_DP_PostBox_Victorian", propsRoot, new Vector3(4.8f, 0.16f, 6.2f), -90f, addSolidBox: true);
             PlaceDpPrefab("Props/PF_DP_MagicBroom_Rack", propsRoot, new Vector3(-5.0f, 0.16f, -9.2f), 90f, addSolidBox: true);
@@ -501,20 +549,20 @@ namespace CityCourier.Editor
             PlacePolyHavenModel("fire_hydrant", propsRoot, new Vector3(4.6f, 0.16f, 18.8f), 0f, 1.0f);
             PlacePolyHavenModel("vintage_suitcase", propsRoot, new Vector3(-14.2f, 8.80f, 27.0f), 30f, 1.2f);
             PlacePolyHavenModel("Barrel_01", propsRoot, new Vector3(62f, 0f, 10f), 0f, 1.0f);
-            PlacePolyHavenModel("tool_cart", propsRoot, new Vector3(-23.2f, 0f, 6.5f), 75f, 1.0f);
+            PlacePolyHavenModel("tool_cart", propsRoot, new Vector3(-37f, 4.0f, 6.5f), 75f, 1.0f);
 
-            // I) 7 Glowing Genshin Anemo-Style Wind Updraft Currents across the Metropolis!
+            // I) 7 Glowing Genshin Anemo Wind Updraft Currents linking lower valley to hilltop citadel!
             var windRoot = new GameObject("08_ArcaneWindCurrents").transform;
             windRoot.SetParent(townRoot, false);
             CreateWindCurrent(windRoot, "WindCurrent_PlazaToStation", new Vector3(-12.5f, 0f, 19.5f), 2.3f, 15.5f, windMat);
             CreateWindCurrent(windRoot, "WindCurrent_BoulevardToRoof", new Vector3(4.5f, 0f, 12.5f), 2.1f, 14.5f, windMat);
-            CreateWindCurrent(windRoot, "WindCurrent_ClocktowerAscent", new Vector3(-19.5f, 0f, 15.5f), 2.4f, 21.0f, windMat);
+            CreateWindCurrent(windRoot, "WindCurrent_WestHillAscent", new Vector3(-36f, 4.0f, 14f), 2.4f, 20.0f, windMat);
             CreateWindCurrent(windRoot, "WindCurrent_GrandBridgeSky", new Vector3(14f, -3.0f, 68f), 2.6f, 22.0f, windMat);
-            CreateWindCurrent(windRoot, "WindCurrent_WindmillUpdraft", new Vector3(-34f, 0f, 94f), 2.5f, 24.0f, windMat);
-            CreateWindCurrent(windRoot, "WindCurrent_CathedralSpire", new Vector3(14f, 0f, 124f), 2.6f, 28.0f, windMat);
+            CreateWindCurrent(windRoot, "WindCurrent_NorthTerraceAscent", new Vector3(-18f, 4.0f, 120f), 2.5f, 22.0f, windMat);
+            CreateWindCurrent(windRoot, "WindCurrent_CitadelSpire", new Vector3(12f, 8.0f, 146f), 2.6f, 26.0f, windMat);
             CreateWindCurrent(windRoot, "WindCurrent_EastCanalBridge", new Vector3(50f, -3.0f, 36f), 2.5f, 20.0f, windMat);
 
-            // J) 10 Scenic Golden Quest Delivery Parcels across All 6 Districts!
+            // J) 10 Scenic Golden Quest Delivery Parcels across All 3 Elevation Tiers!
             var questRoot = new GameObject("09_DeliveryQuestWaypoints");
             questRoot.transform.SetParent(townRoot, false);
             var questMgr = questRoot.AddComponent<DeliveryQuestManager>();
@@ -522,35 +570,35 @@ namespace CityCourier.Editor
             var parcels = new List<DeliveryParcel>
             {
                 CreateDeliveryParcel(questRoot.transform, "Parcel_01_MainBoulevardGate", "중앙 대로 아크로폴리스 게이트", new Vector3(0f, 0.8f, 13.5f), beaconMat),
-                CreateDeliveryParcel(questRoot.transform, "Parcel_02_FountainPlaza", "서쪽 2단 분수대 광장", new Vector3(-16.5f, 1.0f, 1.8f), beaconMat),
-                CreateDeliveryParcel(questRoot.transform, "Parcel_03_ElevatedStation", "고가 석조 철교 999 역 플랫폼", new Vector3(-15.5f, 9.2f, 26.2f), beaconMat),
-                CreateDeliveryParcel(questRoot.transform, "Parcel_04_ClocktowerBelfry", "고딕 시계탑 전망 테라스", new Vector3(-21.0f, 17.5f, 19.5f), beaconMat),
+                CreateDeliveryParcel(questRoot.transform, "Parcel_02_FountainPlaza", "하부 2단 분수대 광장", new Vector3(-17.5f, 1.0f, 1.8f), beaconMat),
+                CreateDeliveryParcel(questRoot.transform, "Parcel_03_WestHillWorkshop", "서쪽 언덕 마녀 공방 테라스 (+4m)", new Vector3(-40f, 4.8f, 6.0f), beaconMat),
+                CreateDeliveryParcel(questRoot.transform, "Parcel_04_ElevatedStation", "고가 석조 철교 999 역 플랫폼", new Vector3(-15.5f, 9.2f, 26.2f), beaconMat),
                 CreateDeliveryParcel(questRoot.transform, "Parcel_05_GrandRiverBridge", "아크로폴리스 3연 아치 대교", new Vector3(0f, 1.2f, 68.0f), beaconMat),
                 CreateDeliveryParcel(questRoot.transform, "Parcel_06_IronFootbridge", "서쪽 빅토리아 철제 아치교", new Vector3(-28f, 2.4f, 68.0f), beaconMat),
-                CreateDeliveryParcel(questRoot.transform, "Parcel_07_RiversideWindmill", "강변 대풍차 전망 발코니", new Vector3(-39f, 14.2f, 92.0f), beaconMat),
-                CreateDeliveryParcel(questRoot.transform, "Parcel_08_GlassConservatory", "북서쪽 빅토리아 유리 온실", new Vector3(-24f, 1.2f, 114.0f), beaconMat),
-                CreateDeliveryParcel(questRoot.transform, "Parcel_09_GrandCathedralPlaza", "북쪽 쌍첨탑 대성당 광장", new Vector3(0f, 1.4f, 116.0f), beaconMat),
-                CreateDeliveryParcel(questRoot.transform, "Parcel_10_AstrolabeObservatory", "청동 돔 천문대 테라스", new Vector3(32f, 13.5f, 102.0f), beaconMat),
+                CreateDeliveryParcel(questRoot.transform, "Parcel_07_NorthMidTerrace", "북쪽 언덕 계단 위 전망 테라스 (+4m)", new Vector3(0f, 4.8f, 112.0f), beaconMat),
+                CreateDeliveryParcel(questRoot.transform, "Parcel_08_EastBoilerRidge", "동쪽 운하 언덕 보일러 지구 (+4m)", new Vector3(74f, 4.8f, 14.0f), beaconMat),
+                CreateDeliveryParcel(questRoot.transform, "Parcel_09_UpperCitadelPlaza", "상부 아크로폴리스 성채 분수 광장 (+8m)", new Vector3(0f, 8.8f, 136.0f), beaconMat),
+                CreateDeliveryParcel(questRoot.transform, "Parcel_10_TwinClocktowerBelfry", "성채 쌍둥이 시계탑 전망대", new Vector3(-14.5f, 26.0f, 149.0f), beaconMat),
             };
             questMgr.Parcels = parcels.ToArray();
 
             var goalGo = new GameObject("FinalDeliveryGoalBeacon");
             goalGo.transform.SetParent(questRoot.transform, false);
-            goalGo.transform.position = new Vector3(0f, 0.2f, 110f);
+            goalGo.transform.position = new Vector3(0f, 8.2f, 141f);
             var goalBeam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             goalBeam.name = "EmeraldGoalPillar";
             goalBeam.transform.SetParent(goalGo.transform, false);
-            goalBeam.transform.localPosition = new Vector3(0f, 20f, 0f);
-            goalBeam.transform.localScale = new Vector3(3.6f, 20f, 3.6f);
+            goalBeam.transform.localPosition = new Vector3(0f, 9f, 0f);
+            goalBeam.transform.localScale = new Vector3(1.25f, 9f, 1.25f);
             Object.DestroyImmediate(goalBeam.GetComponent<Collider>());
             goalBeam.GetComponent<Renderer>().sharedMaterial = windMat;
             questMgr.FinalGoalBeacon = goalGo.transform;
 
-            AddParticleEffect(townRoot, "Acropolis_TwilightMagicMotes", new Vector3(0f, 8.0f, 45f),
-                ParseHex("#FFE4A0"), ParseHex("#6CE0FF"), 0.14f, 0.35f, 55f, 65f, 6.5f, gravity: -0.02f);
+            AddParticleEffect(townRoot, "Acropolis_TwilightMagicMotes", new Vector3(0f, 9.0f, 50f),
+                ParseHex("#FFE4A0"), ParseHex("#6CE0FF"), 0.14f, 0.35f, 55f, 70f, 6.5f, gravity: -0.02f);
 
             // =========================================================================
-            // 6. SPAWN PLAYABLE VROID ANIME WITCH-COURIER + BROOM HAND IK + CAMERA + HUD!
+            // 6. SPAWN PLAYABLE VROID ANIME WITCH-COURIER + BROOM HAND IK + 360 CAMERA + HUD!
             // =========================================================================
             var playerRoot = new GameObject("WitchCourier_Player");
             playerRoot.layer = 2;
@@ -561,8 +609,8 @@ namespace CityCourier.Editor
             cc.height = 1.66f;
             cc.radius = 0.30f;
             cc.center = new Vector3(0f, 0.83f, 0f);
-            cc.stepOffset = 0.42f;
-            cc.slopeLimit = 52f;
+            cc.stepOffset = 0.45f;
+            cc.slopeLimit = 54f;
             cc.skinWidth = 0.02f;
 
             var controller = playerRoot.AddComponent<WitchCourierController>();
@@ -590,7 +638,6 @@ namespace CityCourier.Editor
                 controller.VisualRoot = visualGo.transform;
             }
 
-            // Baroque Magic Broom inside +Z-forward Pivot WITH Exact Wooden Handle Hand-IK Grip Markers!
             Transform broomTransform = null;
             if (broomModelPrefab != null)
             {
@@ -610,7 +657,6 @@ namespace CityCourier.Editor
                 foreach (var tr in broomGo.GetComponentsInChildren<Transform>(true))
                     tr.gameObject.layer = 2;
 
-                // Exact Grip Points flush on the forward wooden broom shaft for Unity Humanoid OnAnimatorIK!
                 var gripFront = new GameObject("BroomGripFront").transform;
                 gripFront.SetParent(broomPivot.transform, false);
                 gripFront.localPosition = new Vector3(-0.025f, 0.005f, 0.42f);
@@ -655,13 +701,12 @@ namespace CityCourier.Editor
 
             PrefabUtility.SaveAsPrefabAsset(playerRoot, $"{WitchPrefDir}/PF_WitchCourier_Player.prefab");
 
-            // Main Camera (farClipPlane = 550m to showcase the entire 300m River & Cathedral Metropolis!)
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 58f;
             cam.nearClipPlane = 0.10f;
-            cam.farClipPlane = 550f;
+            cam.farClipPlane = 600f;
             cam.clearFlags = CameraClearFlags.Skybox;
             camGo.AddComponent<AudioListener>();
             var urpCam = camGo.AddComponent<UniversalAdditionalCameraData>();
@@ -714,12 +759,143 @@ namespace CityCourier.Editor
             RegisterSceneInBuildSettings(ScenePath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log($"[WitchAcropolisSceneBuilder] Built v3 300m Grand River Metropolis + Custom Broom-Grip & Dash at {ScenePath}!");
+            Debug.Log($"[WitchAcropolisSceneBuilder] Built v4 Unified 2K-PBR Tiered Hillside & River Metropolis at {ScenePath}!");
 
-            CaptureMetropolisShowcaseScreenshots(cam, playerRoot.transform, heroAnimator, broomTransform, animClips);
+            CaptureUnifiedHillsideShowcase(cam, playerRoot.transform, heroAnimator, animClips);
         }
 
-        private static void CaptureMetropolisShowcaseScreenshots(Camera cam, Transform player, Animator heroAnim, Transform broomTr, Dictionary<string, AnimationClip> clips)
+        // =========================================================================
+        // HIGH-RES SCULPTED 3-TIER HILLSIDE & RIVER VALLEY TERRAIN GENERATOR
+        // =========================================================================
+        private static float SmoothStep01(float a, float b, float x)
+        {
+            float t = Mathf.Clamp01((x - a) / (b - a));
+            return t * t * (3f - 2f * t);
+        }
+
+        private static float EvaluateTerrainHeight(float x, float z)
+        {
+            // 1. Base City Elevation Tiers (smoothly stepped behind stone retaining walls & staircases!)
+            float h = 0f;
+
+            // Tier 1 West Clocktower & Atelier Hilltop (Y = +4.0m for x <= -33, z in -48..+48)
+            float westMask = SmoothStep01(-30.5f, -34.0f, x) * SmoothStep01(51f, 45f, z);
+            h = Mathf.Max(h, 4.0f * westMask);
+
+            // Tier 1 North Mid-Hill Riverview Terrace (Y = +4.0m for z >= 101)
+            float northT1 = SmoothStep01(98.5f, 102.0f, z);
+            h = Mathf.Max(h, 4.0f * northT1);
+
+            // Tier 2 Upper Acropolis Grand Citadel Hilltop (Y = +8.0m for z >= 129)
+            float northT2 = SmoothStep01(126.5f, 130.5f, z);
+            h = Mathf.Max(h, 8.0f * northT2);
+
+            // Tier 1 East Boiler Ridge (Y = +4.0m for x >= 68, z <= 48)
+            float eastMask = SmoothStep01(66.5f, 70.0f, x) * SmoothStep01(51f, 45f, z);
+            h = Mathf.Max(h, 4.0f * eastMask);
+
+            // 2. Natural Organic Rolling Twilight Hills framing the entire outer valley perimeter!
+            //    Smoothly open up the river valley corridor (Z = 50..86) outside the city so there is ZERO cliff-cut notch!
+            float outerX = Mathf.Max(0f, Mathf.Abs(x) - 82f);
+            float outerN = Mathf.Max(0f, z - 166f);
+            float outerS = Mathf.Max(0f, -48f - z);
+            float outerDist = Mathf.Sqrt(outerX * outerX + outerN * outerN + outerS * outerS);
+            if (outerDist > 0.01f)
+            {
+                float hillFactor = SmoothStep01(0f, 85f, outerDist);
+                float undulation = 0.65f + 0.35f * Mathf.Sin(x * 0.042f + 0.7f) * Mathf.Cos(z * 0.038f - 0.5f)
+                                 + 0.18f * Mathf.Sin((x + z) * 0.07f);
+                // Smoothly taper outer valley walls down into a broad river valley pass!
+                float riverCorridor = SmoothStep01(34f, 54f, z) * SmoothStep01(104f, 82f, z);
+                float valleyAtten = 1f - 0.92f * riverCorridor;
+                h += hillFactor * 22.0f * undulation * valleyAtten;
+            }
+
+            // 3. Carve Deep Shimmering Grand River Valley (Z = 54..82) & East Canal (X = 42..58, Z < 55)!
+            //    Steep stone-quay banks inside the city, organically sloping natural riverbanks outside!
+            float bankSpread = Mathf.Lerp(2.4f, 16.0f, SmoothStep01(78f, 118f, Mathf.Abs(x)));
+            float riverDepth = SmoothStep01(54.0f - bankSpread * 0.5f, 54.0f + bankSpread * 0.5f, z)
+                             * SmoothStep01(82.0f + bankSpread * 0.5f, 82.0f - bankSpread * 0.5f, z);
+            float canalDepth = SmoothStep01(40.8f, 43.2f, x) * SmoothStep01(59.2f, 56.8f, x) * SmoothStep01(56f, 52f, z);
+            float waterCarve = Mathf.Max(riverDepth, canalDepth);
+            if (waterCarve > 0.001f)
+                h = Mathf.Lerp(h, -5.8f, waterCarve);
+
+            return h;
+        }
+
+        private static void BuildSculptedHillsideTerrain(Transform parent, Material terrainMat)
+        {
+            const int N = 160;
+            const float minX = -200f, maxX = 200f;
+            const float minZ = -130f, maxZ = 250f;
+
+            var verts = new Vector3[(N + 1) * (N + 1)];
+            var cols = new Color[(N + 1) * (N + 1)];
+            var uvs = new Vector2[(N + 1) * (N + 1)];
+            var tris = new int[N * N * 6];
+
+            for (int iz = 0; iz <= N; iz++)
+            {
+                float vz = iz / (float)N;
+                float z = Mathf.Lerp(minZ, maxZ, vz);
+                for (int ix = 0; ix <= N; ix++)
+                {
+                    float vx = ix / (float)N;
+                    float x = Mathf.Lerp(minX, maxX, vx);
+                    float y = EvaluateTerrainHeight(x, z);
+                    int idx = iz * (N + 1) + ix;
+                    verts[idx] = new Vector3(x, y, z);
+                    uvs[idx] = new Vector2(vx, vz);
+
+                    // Vertex Color R = City Cobblestone Mask (1 inside built districts, 0 on rolling outer mossy hills!)
+                    float cityX = 1f - SmoothStep01(74f, 96f, Mathf.Abs(x));
+                    float cityN = 1f - SmoothStep01(160f, 176f, z);
+                    float cityS = 1f - SmoothStep01(-42f, -56f, z);
+                    float cityMask = cityX * cityN * cityS;
+                    float riverStone = y < -1.0f ? 1f : 0f;
+                    cols[idx] = new Color(cityMask, riverStone, 0f, 1f);
+                }
+            }
+
+            int ti = 0;
+            for (int iz = 0; iz < N; iz++)
+            {
+                for (int ix = 0; ix < N; ix++)
+                {
+                    int v00 = iz * (N + 1) + ix;
+                    int v10 = v00 + 1;
+                    int v01 = v00 + (N + 1);
+                    int v11 = v01 + 1;
+                    tris[ti++] = v00; tris[ti++] = v01; tris[ti++] = v11;
+                    tris[ti++] = v00; tris[ti++] = v11; tris[ti++] = v10;
+                }
+            }
+
+            var mesh = new Mesh { name = "MS_Acropolis_HillsideTerrain", indexFormat = IndexFormat.UInt32 };
+            mesh.vertices = verts;
+            mesh.colors = cols;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            string meshPath = $"{WitchArtDir}/MS_Acropolis_HillsideTerrain.asset";
+            if (AssetDatabase.LoadAssetAtPath<Mesh>(meshPath) != null)
+                AssetDatabase.DeleteAsset(meshPath);
+            AssetDatabase.CreateAsset(mesh, meshPath);
+
+            var go = new GameObject("Acropolis_SculptedHillsideTerrain");
+            go.transform.SetParent(parent, false);
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = terrainMat;
+            var mc = go.AddComponent<MeshCollider>();
+            mc.sharedMesh = mesh;
+        }
+
+        private static void CaptureUnifiedHillsideShowcase(Camera cam, Transform player, Animator heroAnim, Dictionary<string, AnimationClip> clips)
         {
             string outDir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "UnityShowcase");
             Directory.CreateDirectory(outDir);
@@ -730,36 +906,38 @@ namespace CityCourier.Editor
             Quaternion origCamRot = cam.transform.rotation;
             float origFov = cam.fieldOfView;
 
-            if (heroAnim != null && clips != null && clips.TryGetValue("Idle_Loop", out var idleClip) && idleClip != null)
-                idleClip.SampleAnimation(heroAnim.gameObject, 0.25f);
+            if (heroAnim != null && clips != null)
+            {
+                if (clips.TryGetValue("Witch_RelaxedIdle_Loop", out var relaxedIdle) && relaxedIdle != null)
+                    relaxedIdle.SampleAnimation(heroAnim.gameObject, 0.25f);
+                else if (clips.TryGetValue("Idle_Loop", out var idleClip) && idleClip != null)
+                    idleClip.SampleAnimation(heroAnim.gameObject, 0.25f);
+            }
 
-            // Warmup pass
             RenderShot(cam, new Vector3(-1.6f, 2.25f, -19.2f), new Vector3(-0.4f, 2.4f, 6.0f), null);
 
-            // Shot 1: Grand River, Triple-Arch Stone Bridge, Lantern Riverboats, Windmill & Twin-Spire Cathedral Vista!
-            cam.fieldOfView = 58f;
-            RenderShot(cam, new Vector3(-42f, 16.5f, 44f), new Vector3(4f, 8.5f, 102f), Path.Combine(outDir, "v3_01_river_bridges_cathedral.png"));
-
-            // Shot 2: North-West Riverside Windmill, Iron Footbridge & Luminous Botanical Glass Conservatory!
+            // Shot 1: Unified 2K PBR River Water + Triple-Arch Stone Bridge + Tiered Hillside Staircases + Twin-Clocktower Hilltop Citadel!
             cam.fieldOfView = 56f;
-            RenderShot(cam, new Vector3(-8f, 11.5f, 48f), new Vector3(-42f, 9.0f, 102f), Path.Combine(outDir, "v3_02_windmill_glasshouse_bridge.png"));
+            RenderShot(cam, new Vector3(-40f, 13.5f, 45f), new Vector3(4f, 9.5f, 118f), Path.Combine(outDir, "v4_01_river_bridges_hilltop_citadel.png"));
 
-            // Shot 3: Wide Aerial Panorama of the Entire 300m River & Canal Metropolis!
-            cam.fieldOfView = 62f;
-            RenderShot(cam, new Vector3(72f, 52f, -12f), new Vector3(-6f, 6f, 76f), Path.Combine(outDir, "v3_03_metropolis_aerial_panorama.png"));
+            // Shot 2: Close-Up on Glossy Normal-Mapped Twilight River Water, Lantern Riverboat & Stone Bridge Reflections!
+            cam.fieldOfView = 54f;
+            RenderShot(cam, new Vector3(-24f, 4.2f, 54f), new Vector3(14f, -1.5f, 74f), Path.Combine(outDir, "v4_02_normal_water_reflections.png"));
 
-            // Shot 4: South Boulevard with Kiki's Half-Timbered Bakery, Canal Houses, Witch & Distant Cathedral!
-            player.position = new Vector3(-1.8f, 0.02f, -14.5f);
-            player.rotation = Quaternion.Euler(0f, 4f, 0f);
+            // Shot 3: West +4m Clocktower Hillside Terrace & Walkable Grand Stone Staircase rising from Fountain Plaza!
             cam.fieldOfView = 58f;
-            RenderShot(cam, new Vector3(-1.6f, 2.15f, -18.8f), new Vector3(-0.2f, 3.2f, 40f), Path.Combine(outDir, "v3_04_boulevard_bakery_vista.png"));
+            RenderShot(cam, new Vector3(-16.0f, 4.4f, -3.5f), new Vector3(-40f, 8.2f, 12f), Path.Combine(outDir, "v4_03_west_hill_stairs_terrace.png"));
+
+            // Shot 4: Wide Aerial Panorama of the Unified 3-Tier Gothic Hillside Metropolis & Rolling Twilight Hills!
+            cam.fieldOfView = 60f;
+            RenderShot(cam, new Vector3(76f, 54f, -16f), new Vector3(-6f, 7f, 82f), Path.Combine(outDir, "v4_04_unified_hillside_panorama.png"));
 
             player.position = origPlayerPos;
             player.rotation = origPlayerRot;
             cam.transform.position = origCamPos;
             cam.transform.rotation = origCamRot;
             cam.fieldOfView = origFov;
-            Debug.Log($"[WitchAcropolisSceneBuilder] Saved 4 v3 Metropolis URP screenshots to {outDir}");
+            Debug.Log($"[WitchAcropolisSceneBuilder] Saved 4 v4 Unified Hillside Metropolis URP screenshots to {outDir}");
         }
 
         private static void RenderShot(Camera cam, Vector3 camPos, Vector3 lookTarget, string pngPath)
@@ -790,66 +968,25 @@ namespace CityCourier.Editor
             Object.DestroyImmediate(rt);
         }
 
-        private static Dictionary<string, Material> CreateExpansionCityMaterials()
+        private static Dictionary<string, Material> LoadOriginalDieselpunkMaterials()
         {
-            var urpLit = Shader.Find("Universal Render Pipeline/Lit");
-            var softLit = Shader.Find("LinaStyle/StylizedSoftLit_URP") ?? urpLit;
-
-            // Reuse existing 2K PBR Dieselpunk materials directly!
-            var d = new Dictionary<string, Material>
+            var d = new Dictionary<string, Material>();
+            string[] names =
             {
-                ["MAT_DP_WeatheredStone"] = AssetDatabase.LoadAssetAtPath<Material>($"{DpMatDir}/MAT_DP_WeatheredStone.mat"),
-                ["MAT_DP_Cobblestone"] = AssetDatabase.LoadAssetAtPath<Material>($"{DpMatDir}/MAT_DP_Cobblestone.mat"),
-                ["MAT_DP_LondonBrick"] = AssetDatabase.LoadAssetAtPath<Material>($"{DpMatDir}/MAT_DP_LondonBrick.mat"),
-                ["MAT_DP_DarkSlateRoof"] = AssetDatabase.LoadAssetAtPath<Material>($"{DpMatDir}/MAT_DP_DarkSlateRoof.mat"),
-                ["MAT_DP_CastIron"] = AssetDatabase.LoadAssetAtPath<Material>($"{DpMatDir}/MAT_DP_CastIron.mat"),
-                ["MAT_DP_AgedWood"] = AssetDatabase.LoadAssetAtPath<Material>($"{DpMatDir}/MAT_DP_AgedWood.mat"),
-                ["MAT_DP_AntiqueBrass"] = AssetDatabase.LoadAssetAtPath<Material>($"{DpMatDir}/MAT_DP_AntiqueBrass.mat"),
-                ["MAT_DP_WarmGaslight"] = AssetDatabase.LoadAssetAtPath<Material>($"{DpMatDir}/MAT_DP_WarmGaslight.mat"),
+                "MAT_DP_AntiqueBrass", "MAT_DP_ArcaneGlow", "MAT_DP_AutumnFoliage", "MAT_DP_CharcoalIron",
+                "MAT_DP_Coal", "MAT_DP_Cobblestone", "MAT_DP_DarkGlass", "MAT_DP_DarkTimber",
+                "MAT_DP_DeepBurgundy", "MAT_DP_DirtyBeigeStone", "MAT_DP_GunmetalSlate", "MAT_DP_PineFoliage",
+                "MAT_DP_RustBrown", "MAT_DP_RustedSteel", "MAT_DP_SlateRoof", "MAT_DP_WarmGaslight"
             };
-
-            // Grab existing 2K brick/stone/plaster base maps so new European architectural colors have rich PBR texture detail!
-            Texture brickBase = d["MAT_DP_LondonBrick"] != null && d["MAT_DP_LondonBrick"].HasProperty("_BaseMap") ? d["MAT_DP_LondonBrick"].GetTexture("_BaseMap") : null;
-            Texture brickBump = d["MAT_DP_LondonBrick"] != null && d["MAT_DP_LondonBrick"].HasProperty("_BumpMap") ? d["MAT_DP_LondonBrick"].GetTexture("_BumpMap") : null;
-            Texture stoneBase = d["MAT_DP_WeatheredStone"] != null && d["MAT_DP_WeatheredStone"].HasProperty("_BaseMap") ? d["MAT_DP_WeatheredStone"].GetTexture("_BaseMap") : null;
-            Texture stoneBump = d["MAT_DP_WeatheredStone"] != null && d["MAT_DP_WeatheredStone"].HasProperty("_BumpMap") ? d["MAT_DP_WeatheredStone"].GetTexture("_BumpMap") : null;
-
-            d["MAT_DP_TerracottaBrick"] = MakeExpPbrMat(urpLit, "MAT_DP_TerracottaBrick", "#C96A48", 0.0f, 0.25f, brickBase, brickBump, Color.black, 0f);
-            d["MAT_DP_CreamPlaster"] = MakeExpPbrMat(urpLit, "MAT_DP_CreamPlaster", "#EADEC9", 0.0f, 0.18f, stoneBase, stoneBump, Color.black, 0f);
-            d["MAT_DP_RedRoofTile"] = MakeExpPbrMat(urpLit, "MAT_DP_RedRoofTile", "#A84232", 0.05f, 0.35f, brickBase, brickBump, Color.black, 0f);
-            d["MAT_DP_VerdigrisCopper"] = MakeExpPbrMat(urpLit, "MAT_DP_VerdigrisCopper", "#3E9888", 0.62f, 0.58f, null, stoneBump, Color.black, 0f);
-            d["MAT_DP_BurgundyTrim"] = MakeExpPbrMat(urpLit, "MAT_DP_BurgundyTrim", "#862938", 0.05f, 0.35f, null, null, Color.black, 0f);
-            d["MAT_DP_CanvasSail"] = MakeExpPbrMat(urpLit, "MAT_DP_CanvasSail", "#F2E7CF", 0.0f, 0.15f, null, null, Color.black, 0f);
-            d["MAT_DP_RoseGlass"] = MakeExpPbrMat(urpLit, "MAT_DP_RoseGlass", "#FF86A6", 0.10f, 0.85f, null, null, ParseHex("#FF6A94"), 2.4f);
-            d["MAT_DP_ConservatoryGlass"] = MakeExpPbrMat(urpLit, "MAT_DP_ConservatoryGlass", "#7CF0E6", 0.15f, 0.90f, null, null, ParseHex("#48DFD4"), 1.65f);
-
-            AssetDatabase.SaveAssets();
+            foreach (var n in names)
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>($"{DpMatDir}/{n}.mat");
+                if (m != null) d[n] = m;
+            }
             return d;
         }
 
-        private static Material MakeExpPbrMat(Shader sh, string name, string hex, float metallic, float smoothness,
-            Texture baseMap, Texture bumpMap, Color emitCol, float emitMult)
-        {
-            string p = $"{WitchMatDir}/{name}.mat";
-            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
-            if (m == null) { m = new Material(sh); AssetDatabase.CreateAsset(m, p); }
-            else m.shader = sh;
-
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", ParseHex(hex));
-            if (baseMap != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", baseMap);
-            if (bumpMap != null && m.HasProperty("_BumpMap")) { m.SetTexture("_BumpMap", bumpMap); m.EnableKeyword("_NORMALMAP"); }
-            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
-            if (emitMult > 0f && m.HasProperty("_EmissionColor"))
-            {
-                m.EnableKeyword("_EMISSION");
-                m.SetColor("_EmissionColor", emitCol * emitMult);
-            }
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
-        private static Dictionary<string, GameObject> ConfigureExpansionModels(Dictionary<string, Material> mats)
+        private static Dictionary<string, GameObject> ConfigureUnifiedBridgeAndBoatModels(Dictionary<string, Material> dpMats)
         {
             var dict = new Dictionary<string, GameObject>();
             string[] names =
@@ -857,13 +994,6 @@ namespace CityCourier.Editor
                 "SM_DP_GrandRiverBridge_32m",
                 "SM_DP_IronFootbridge_24m",
                 "SM_DP_CanalBridge_18m",
-                "SM_DP_GrandCathedral_Spire",
-                "SM_DP_Riverside_Windmill_Tower",
-                "SM_DP_Windmill_Sails",
-                "SM_DP_Victorian_GlassConservatory",
-                "SM_DP_TimberFrame_Bakery_F",
-                "SM_DP_SteppedGable_CanalHouse_G",
-                "SM_DP_CopperDome_Observatory_H",
                 "SM_DP_CanalBoat_Steamboat",
             };
             foreach (var n in names)
@@ -874,7 +1004,7 @@ namespace CityCourier.Editor
                 {
                     imp.animationType = ModelImporterAnimationType.None;
                     imp.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
-                    foreach (var kv in mats)
+                    foreach (var kv in dpMats)
                     {
                         if (kv.Value != null)
                             imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), kv.Key), kv.Value);
@@ -885,6 +1015,76 @@ namespace CityCourier.Editor
                 if (go != null) dict[n] = go;
             }
             return dict;
+        }
+
+        private static Material CreateHillsideTerrainMaterial(Dictionary<string, Material> dpMats)
+        {
+            string matPath = $"{WitchMatDir}/MAT_Acropolis_HillsideTerrain.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            var sh = Shader.Find("WitchCourier/AcropolisHillsideTerrain_URP") ?? Shader.Find("Universal Render Pipeline/Lit");
+            if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, matPath); }
+            else mat.shader = sh;
+
+            if (dpMats.TryGetValue("MAT_DP_Cobblestone", out var cob) && cob != null)
+            {
+                if (cob.HasProperty("_BaseMap") && mat.HasProperty("_CobbleMap")) mat.SetTexture("_CobbleMap", cob.GetTexture("_BaseMap"));
+                if (cob.HasProperty("_BumpMap") && mat.HasProperty("_CobbleBump")) mat.SetTexture("_CobbleBump", cob.GetTexture("_BumpMap"));
+            }
+            if (dpMats.TryGetValue("MAT_DP_DirtyBeigeStone", out var st) && st != null)
+            {
+                if (st.HasProperty("_BaseMap") && mat.HasProperty("_StoneMap")) mat.SetTexture("_StoneMap", st.GetTexture("_BaseMap"));
+                if (st.HasProperty("_BumpMap") && mat.HasProperty("_StoneBump")) mat.SetTexture("_StoneBump", st.GetTexture("_BumpMap"));
+            }
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material CreateNormalMappedRiverWaterMaterial()
+        {
+            string normPath = $"{WitchArtDir}/Textures/TX_Acropolis_WaterNormal_512.png";
+            var nti = AssetImporter.GetAtPath(normPath) as TextureImporter;
+            if (nti != null)
+            {
+                nti.textureType = TextureImporterType.NormalMap;
+                nti.wrapMode = TextureWrapMode.Repeat;
+                nti.filterMode = FilterMode.Trilinear;
+                nti.anisoLevel = 8;
+                nti.SaveAndReimport();
+            }
+            string foamPath = $"{WitchArtDir}/Textures/TX_Acropolis_WaterFoam_512.png";
+            var fti = AssetImporter.GetAtPath(foamPath) as TextureImporter;
+            if (fti != null)
+            {
+                fti.textureType = TextureImporterType.Default;
+                fti.sRGBTexture = false;
+                fti.wrapMode = TextureWrapMode.Repeat;
+                fti.SaveAndReimport();
+            }
+
+            string matPath = $"{WitchMatDir}/MAT_Acropolis_RiverWater.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            var sh = Shader.Find("WitchCourier/AcropolisRiverWater_URP") ?? Shader.Find("Universal Render Pipeline/Lit");
+            if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, matPath); }
+            else mat.shader = sh;
+
+            var normTex = AssetDatabase.LoadAssetAtPath<Texture2D>(normPath);
+            var foamTex = AssetDatabase.LoadAssetAtPath<Texture2D>(foamPath);
+            if (normTex != null && mat.HasProperty("_NormalMap")) mat.SetTexture("_NormalMap", normTex);
+            if (foamTex != null && mat.HasProperty("_FoamMap")) mat.SetTexture("_FoamMap", foamTex);
+            if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", 0.26f);
+            if (mat.HasProperty("_NormalScale1")) mat.SetFloat("_NormalScale1", 0.044f);
+            if (mat.HasProperty("_NormalScale2")) mat.SetFloat("_NormalScale2", 0.115f);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.95f);
+            if (mat.HasProperty("_FresnelPower")) mat.SetFloat("_FresnelPower", 2.6f);
+            if (mat.HasProperty("_DeepColor")) mat.SetColor("_DeepColor", new Color(0.055f, 0.138f, 0.225f, 0.96f));
+            if (mat.HasProperty("_ShallowColor")) mat.SetColor("_ShallowColor", new Color(0.115f, 0.275f, 0.345f, 0.88f));
+            if (mat.HasProperty("_SkyHorizonColor")) mat.SetColor("_SkyHorizonColor", new Color(0.76f, 0.44f, 0.32f, 1f));
+            if (mat.HasProperty("_SkyMidColor")) mat.SetColor("_SkyMidColor", new Color(0.30f, 0.24f, 0.44f, 1f));
+            if (mat.HasProperty("_SkyZenithColor")) mat.SetColor("_SkyZenithColor", new Color(0.11f, 0.16f, 0.30f, 1f));
+            if (mat.HasProperty("_LampReflColor")) mat.SetColor("_LampReflColor", new Color(1.0f, 0.72f, 0.34f, 1f));
+            if (mat.HasProperty("_FlowSpeed")) mat.SetVector("_FlowSpeed", new Vector4(0.032f, 0.006f, -0.016f, 0.022f));
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         private static GameObject PlaceExpansionModel(Dictionary<string, GameObject> models, string key, Transform parent,
@@ -913,21 +1113,11 @@ namespace CityCourier.Editor
             if (boat == null) return;
             boat.name = name;
             AddKinematicBoxCollider(boat, new Vector3(0f, 0.7f, 0f), new Vector3(2.8f, 1.8f, 9.2f));
-            AddWarmPointLight(boat.transform, "BoatLantern", new Vector3(0f, 2.0f, 4.3f), ParseHex("#FFD480"), 7.5f, 16f);
+            AddWarmPointLight(boat.transform, "BoatLantern", new Vector3(0f, 2.0f, 4.3f), ParseHex("#FFD480"), 9.0f, 18f);
             var mover = boat.AddComponent<FloatingRiverBoat>();
             mover.PointA = ptA;
             mover.PointB = ptB;
             mover.Speed = speed;
-        }
-
-        private static void CreateGroundSlab(Transform parent, string name, Vector3 pos, Vector3 scale, Material mat)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            go.transform.position = pos;
-            go.transform.localScale = scale;
-            if (mat != null) go.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
         private static void CreateQuayBorder(Transform parent, string name, Vector3 pos, Vector3 scale, Material mat)
@@ -946,44 +1136,15 @@ namespace CityCourier.Editor
             go.name = name;
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
-            // Unity Primitive Plane is 10x10 units -> divide by 10!
             go.transform.localScale = new Vector3(scale.x * 0.1f, 1f, scale.z * 0.1f);
             Object.DestroyImmediate(go.GetComponent<Collider>());
             if (waterMat != null) go.GetComponent<Renderer>().sharedMaterial = waterMat;
-        }
-
-        private static Material CreateTiledCobbleGroundMaterial()
-        {
-            var cobbleMat = AssetDatabase.LoadAssetAtPath<Material>($"{DpMatDir}/MAT_DP_Cobblestone.mat");
-            string p = $"{WitchMatDir}/MAT_Acropolis_GroundTiled.mat";
-            var gMat = AssetDatabase.LoadAssetAtPath<Material>(p);
-            if (gMat == null)
-            {
-                gMat = cobbleMat != null ? new Material(cobbleMat) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                AssetDatabase.CreateAsset(gMat, p);
-            }
-            if (gMat.HasProperty("_BaseMap")) gMat.SetTextureScale("_BaseMap", new Vector2(40f, 40f));
-            if (gMat.HasProperty("_BumpMap")) gMat.SetTextureScale("_BumpMap", new Vector2(40f, 40f));
-            EditorUtility.SetDirty(gMat);
-            return gMat;
-        }
-
-        private static Material CreateRiverWaterMaterial()
-        {
-            string matPath = $"{WitchMatDir}/MAT_Acropolis_RiverWater.mat";
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
-            var sh = Shader.Find("WitchCourier/AcropolisRiverWater_URP") ?? Shader.Find("Universal Render Pipeline/Lit");
-            if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, matPath); }
-            else mat.shader = sh;
-            EditorUtility.SetDirty(mat);
-            return mat;
         }
 
         private static Dictionary<string, Material> CreateWitchHeroAndPropMaterials()
         {
             var celShader = Shader.Find("WitchCourier/GenshinCelOutline_URP") ?? Shader.Find("Universal Render Pipeline/Lit");
             var overlayShader = Shader.Find("WitchCourier/GenshinAnimeOverlay_URP") ?? Shader.Find("Universal Render Pipeline/Unlit");
-
             var d = new Dictionary<string, Material>();
 
             string manifestPath = Path.Combine(Directory.GetCurrentDirectory(), WitchVroidTexDir, "vroid_materials_manifest.json");
@@ -1002,9 +1163,7 @@ namespace CityCourier.Editor
                             var ti = AssetImporter.GetAtPath(tPath) as TextureImporter;
                             if (ti != null && !ti.alphaIsTransparency)
                             {
-                                ti.alphaIsTransparency = true;
-                                ti.sRGBTexture = true;
-                                ti.maxTextureSize = 2048;
+                                ti.alphaIsTransparency = true; ti.sRGBTexture = true; ti.maxTextureSize = 2048;
                                 ti.SaveAndReimport();
                             }
                             tex = AssetDatabase.LoadAssetAtPath<Texture2D>(tPath);
@@ -1025,7 +1184,6 @@ namespace CityCourier.Editor
                         {
                             if (m == null) { m = new Material(overlayShader); AssetDatabase.CreateAsset(m, matAssetPath); }
                             else m.shader = overlayShader;
-
                             if (tex != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
                             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", baseCol);
                             if (m.HasProperty("_Brightness")) m.SetFloat("_Brightness", entry.name.Contains("Highlight") ? 1.15f : 0.96f);
@@ -1035,7 +1193,6 @@ namespace CityCourier.Editor
                         {
                             if (m == null) { m = new Material(celShader); AssetDatabase.CreateAsset(m, matAssetPath); }
                             else m.shader = celShader;
-
                             if (tex != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
                             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", entry.name.Contains("Face_00_SKIN") ? new Color(0.95f, 0.94f, 0.94f, 1f) : baseCol);
                             if (m.HasProperty("_ShadeColor")) m.SetColor("_ShadeColor", shadeCol);
@@ -1053,7 +1210,6 @@ namespace CityCourier.Editor
                             else if (entry.name.Contains("Body_00_SKIN") || entry.name.Contains("Tops_") || entry.name.Contains("Shoes_")) outlineW = 0.0013f;
                             if (m.HasProperty("_OutlineWidth")) m.SetFloat("_OutlineWidth", outlineW);
                             if (m.HasProperty("_OutlineColor")) m.SetColor("_OutlineColor", ParseHex("#4A2832"));
-
                             m.renderQueue = isAlphaMask ? 2450 : 2000;
                         }
                         EditorUtility.SetDirty(m);
@@ -1066,7 +1222,6 @@ namespace CityCourier.Editor
             d["MAT_WitchHat_GoldTrim"] = MakeCelMat(celShader, "MAT_WitchHat_GoldTrim", "#F5CB62", "#9A742B", null, 1.10f, 0.85f, 0.0012f, Color.black, 0f, doubleSided: true);
             d["MAT_WitchHat_IvoryLining"] = MakeCelMat(celShader, "MAT_WitchHat_IvoryLining", "#FFF1DC", "#C8B2B8", null, 0.10f, 0.45f, 0.0010f, Color.black, 0f, doubleSided: true);
             d["MAT_WitchHat_RoseRibbon"] = MakeCelMat(celShader, "MAT_WitchHat_RoseRibbon", "#EC709B", "#8F3258", null, 0.35f, 0.65f, 0.0012f, Color.black, 0f, doubleSided: true);
-
             d["MAT_Witch_BroomWood"] = MakeCelMat(celShader, "MAT_Witch_BroomWood", "#4C2B1E", "#24130D", null, 0.35f, 0.55f, 0.0014f, Color.black, 0f);
             d["MAT_Witch_AntiqueBrass"] = MakeCelMat(celShader, "MAT_Witch_AntiqueBrass", "#F2C65E", "#8A6626", null, 1.15f, 0.90f, 0.0012f, Color.black, 0f);
             d["MAT_Witch_BroomStraw"] = MakeCelMat(celShader, "MAT_Witch_BroomStraw", "#E6C686", "#9A7D4D", null, 0.18f, 0.55f, 0.0012f, Color.black, 0f, doubleSided: true);
@@ -1074,7 +1229,6 @@ namespace CityCourier.Editor
             d["MAT_Witch_BurgundyCape"] = MakeCelMat(celShader, "MAT_Witch_BurgundyCape", "#E6608B", "#7F284B", null, 0.30f, 0.65f, 0.0012f, Color.black, 0f, doubleSided: true);
             d["MAT_Witch_BroomLantern"] = MakeCelMat(celShader, "MAT_Witch_BroomLantern", "#C8FAFF", "#60C0E0", null, 0.60f, 0.90f, 0.0f, ParseHex("#72EEFF"), 3.6f);
             d["MAT_Witch_WaxSeal"] = MakeCelMat(celShader, "MAT_Witch_WaxSeal", "#C62834", "#5C1018", null, 0.55f, 0.55f, 0.0012f, Color.black, 0f);
-
             AssetDatabase.SaveAssets();
             return d;
         }
@@ -1086,7 +1240,6 @@ namespace CityCourier.Editor
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
             if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, p); }
             else m.shader = shader;
-
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", ParseHex(baseHex));
             if (m.HasProperty("_ShadeColor")) m.SetColor("_ShadeColor", ParseHex(shadeHex));
             if (tex != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
@@ -1137,52 +1290,57 @@ namespace CityCourier.Editor
             return AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
         }
 
-        private static Dictionary<string, AnimationClip> ConfigureQuaterniusHumanoidClips()
+        private static Dictionary<string, AnimationClip> ConfigureSplitHumanoidClips()
         {
-            string animFbx = $"{WitchArtDir}/Models/AN_WitchLocomotion_CC0.fbx";
-            var importer = AssetImporter.GetAtPath(animFbx) as ModelImporter;
-            if (importer != null)
-            {
-                importer.animationType = ModelImporterAnimationType.Human;
-                importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-                importer.importAnimation = true;
-                importer.SaveAndReimport();
-
-                var defClips = importer.defaultClipAnimations;
-                if (defClips != null && defClips.Length > 0)
-                {
-                    for (int i = 0; i < defClips.Length; i++)
-                    {
-                        var c = defClips[i];
-                        bool isLoop = c.name.Contains("Loop") || c.name.Contains("Idle") || c.name.Contains("Walk")
-                                   || c.name.Contains("Jog") || c.name.Contains("Sprint") || c.name.Contains("Crouch")
-                                   || c.name.Contains("BroomRide");
-                        c.loopTime = isLoop;
-                        c.loopPose = isLoop;
-                        c.lockRootRotation = true;
-                        c.keepOriginalOrientation = true;
-                        c.lockRootPositionXZ = true;
-                        c.keepOriginalPositionXZ = true;
-                        c.lockRootHeightY = true;
-                        // Pin ground locomotion clips cleanly to feet (Y=0); keep BroomRide's natural seat height!
-                        bool isBroom = c.name.Contains("BroomRide");
-                        c.keepOriginalPositionY = isBroom;
-                        c.heightFromFeet = !isBroom;
-                        defClips[i] = c;
-                    }
-                    importer.clipAnimations = defClips;
-                    importer.SaveAndReimport();
-                }
-            }
-
             var clips = new Dictionary<string, AnimationClip>();
-            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(animFbx))
+            string[] animFiles =
             {
-                if (obj is AnimationClip ac && !ac.name.StartsWith("__preview__"))
+                $"{WitchArtDir}/Models/AN_WitchLocomotion_CC0.fbx",
+                $"{WitchArtDir}/Models/AN_WitchCustomActions.fbx",
+            };
+            foreach (var animFbx in animFiles)
+            {
+                var importer = AssetImporter.GetAtPath(animFbx) as ModelImporter;
+                if (importer != null)
                 {
-                    string cleanName = ac.name.Contains("|") ? ac.name.Substring(ac.name.IndexOf('|') + 1) : ac.name;
-                    clips[cleanName] = ac;
-                    Debug.Log($"[WitchAcropolisSceneBuilder] Loaded Humanoid Clip: '{cleanName}' (len={ac.length:F2}s, loop={ac.isLooping})");
+                    importer.animationType = ModelImporterAnimationType.Human;
+                    importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                    importer.importAnimation = true;
+                    importer.SaveAndReimport();
+
+                    var defClips = importer.defaultClipAnimations;
+                    if (defClips != null && defClips.Length > 0)
+                    {
+                        for (int i = 0; i < defClips.Length; i++)
+                        {
+                            var c = defClips[i];
+                            bool isLoop = c.name.Contains("Loop") || c.name.Contains("Idle") || c.name.Contains("Walk")
+                                       || c.name.Contains("Jog") || c.name.Contains("Sprint") || c.name.Contains("Crouch")
+                                       || c.name.Contains("BroomRide");
+                            c.loopTime = isLoop;
+                            c.loopPose = isLoop;
+                            c.lockRootRotation = true;
+                            c.keepOriginalOrientation = true;
+                            c.lockRootPositionXZ = true;
+                            c.keepOriginalPositionXZ = true;
+                            c.lockRootHeightY = true;
+                            bool isBroom = c.name.Contains("BroomRide");
+                            c.keepOriginalPositionY = isBroom;
+                            c.heightFromFeet = !isBroom;
+                            defClips[i] = c;
+                        }
+                        importer.clipAnimations = defClips;
+                        importer.SaveAndReimport();
+                    }
+                }
+                foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(animFbx))
+                {
+                    if (obj is AnimationClip ac && !ac.name.StartsWith("__preview__"))
+                    {
+                        string cleanName = ac.name.Contains("|") ? ac.name.Substring(ac.name.LastIndexOf('|') + 1) : ac.name;
+                        clips[cleanName] = ac;
+                        Debug.Log($"[WitchAcropolisSceneBuilder] Loaded Clean Humanoid Clip: '{cleanName}' from {Path.GetFileName(animFbx)} (len={ac.length:F2}s)");
+                    }
                 }
             }
             return clips;
@@ -1202,7 +1360,6 @@ namespace CityCourier.Editor
             ctrl.AddParameter("Dash", AnimatorControllerParameterType.Trigger);
             ctrl.AddParameter("Gale", AnimatorControllerParameterType.Trigger);
 
-            // CRITICAL: Enable IK Pass on Base Layer so Unity invokes OnAnimatorIK for Broom Hand-Grip IK!
             var layers = ctrl.layers;
             layers[0].iKPass = true;
             ctrl.layers = layers;
@@ -1218,7 +1375,8 @@ namespace CityCourier.Editor
                 useAutomaticThresholds = false
             };
             AssetDatabase.AddObjectToAsset(tree, ctrl);
-            if (clips.TryGetValue("Idle_Loop", out var cIdle)) tree.AddChild(cIdle, 0.0f);
+            if (clips.TryGetValue("Witch_RelaxedIdle_Loop", out var cRelaxedIdle)) tree.AddChild(cRelaxedIdle, 0.0f);
+            else if (clips.TryGetValue("Idle_Loop", out var cIdle)) tree.AddChild(cIdle, 0.0f);
             if (clips.TryGetValue("Walk_Loop", out var cWalk)) tree.AddChild(cWalk, 3.0f);
             if (clips.TryGetValue("Jog_Fwd_Loop", out var cJog)) tree.AddChild(cJog, 6.6f);
             if (clips.TryGetValue("Sprint_Loop", out var cSprint)) tree.AddChild(cSprint, 10.8f);
@@ -1228,24 +1386,20 @@ namespace CityCourier.Editor
             var airState = sm.AddState("Airborne", new Vector3(540, 40, 0));
             if (clips.TryGetValue("Jump_Loop", out var cJumpLoop)) airState.motion = cJumpLoop;
 
-            // Custom Iconic Side-Saddle + Forward-Lean Broom-Grip Animation!
             var broomState = sm.AddState("BroomRide", new Vector3(400, -100, 0));
             if (clips.TryGetValue("Witch_BroomRide_Loop", out var cBroom)) broomState.motion = cBroom;
 
             var slideState = sm.AddState("Slide", new Vector3(260, 180, 0));
             if (clips.TryGetValue("Crouch_Fwd_Loop", out var cSlide)) slideState.motion = cSlide;
 
-            // Custom Snappy Genshin/WuWa Forward Dash-Lunge (NO somersault roll!)
             var dashState = sm.AddState("Dash", new Vector3(540, 180, 0));
             if (clips.TryGetValue("Witch_ArcaneDash_Lunge", out var cDashLunge)) dashState.motion = cDashLunge;
-            else if (clips.TryGetValue("Sprint_Loop", out var cSpr)) dashState.motion = cSpr;
             dashState.speed = 1.85f;
 
             var galeState = sm.AddState("GaleCast", new Vector3(540, -180, 0));
             if (clips.TryGetValue("Spell_Simple_Shoot", out var cSpell)) galeState.motion = cSpell;
             galeState.speed = 1.35f;
 
-            // Clean crossfades
             var toAir = locoState.AddTransition(airState);
             toAir.hasExitTime = false; toAir.duration = 0.10f;
             toAir.AddCondition(AnimatorConditionMode.IfNot, 0f, "Grounded");
@@ -1278,7 +1432,6 @@ namespace CityCourier.Editor
             slideToLoco.hasExitTime = false; slideToLoco.duration = 0.10f;
             slideToLoco.AddCondition(AnimatorConditionMode.IfNot, 0f, "Sliding");
 
-            // Forward Dash-Lunge seamlessly blends right into Sprint!
             var anyToDash = sm.AddAnyStateTransition(dashState);
             anyToDash.hasExitTime = false; anyToDash.duration = 0.05f; anyToDash.canTransitionToSelf = false;
             anyToDash.AddCondition(AnimatorConditionMode.If, 0f, "Dash");
@@ -1328,6 +1481,9 @@ namespace CityCourier.Editor
             var sh = Shader.Find("WitchCourier/ArcaneWindCurrent_URP") ?? Shader.Find("Universal Render Pipeline/Unlit");
             if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, matPath); }
             else mat.shader = sh;
+            if (mat.HasProperty("_MainColor")) mat.SetColor("_MainColor", ParseHex("#55D4FF"));
+            if (mat.HasProperty("_SecondaryColor")) mat.SetColor("_SecondaryColor", ParseHex("#B8F2FF"));
+            if (mat.HasProperty("_Opacity")) mat.SetFloat("_Opacity", 0.14f);
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -1339,9 +1495,9 @@ namespace CityCourier.Editor
             var sh = Shader.Find("WitchCourier/ArcaneWindCurrent_URP") ?? Shader.Find("Universal Render Pipeline/Unlit");
             if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, matPath); }
             else mat.shader = sh;
-            if (mat.HasProperty("_MainColor")) mat.SetColor("_MainColor", ParseHex("#FFD468"));
-            if (mat.HasProperty("_SecondaryColor")) mat.SetColor("_SecondaryColor", ParseHex("#FFF4C0"));
-            if (mat.HasProperty("_Opacity")) mat.SetFloat("_Opacity", 0.42f);
+            if (mat.HasProperty("_MainColor")) mat.SetColor("_MainColor", ParseHex("#FFCC55"));
+            if (mat.HasProperty("_SecondaryColor")) mat.SetColor("_SecondaryColor", ParseHex("#FFE89C"));
+            if (mat.HasProperty("_Opacity")) mat.SetFloat("_Opacity", 0.18f);
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -1474,7 +1630,7 @@ namespace CityCourier.Editor
             cyl.name = "WindSwirlMesh";
             cyl.transform.SetParent(go.transform, false);
             cyl.transform.localPosition = new Vector3(0f, height * 0.5f, 0f);
-            cyl.transform.localScale = new Vector3(radius * 1.4f, height * 0.5f, radius * 1.4f);
+            cyl.transform.localScale = new Vector3(radius * 0.85f, height * 0.5f, radius * 0.85f);
             Object.DestroyImmediate(cyl.GetComponent<Collider>());
             cyl.GetComponent<Renderer>().sharedMaterial = windMat;
 
@@ -1517,8 +1673,8 @@ namespace CityCourier.Editor
             var pillar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             pillar.name = "QuestLightBeam";
             pillar.transform.SetParent(go.transform, false);
-            pillar.transform.localPosition = new Vector3(0f, 14f, 0f);
-            pillar.transform.localScale = new Vector3(0.85f, 14f, 0.85f);
+            pillar.transform.localPosition = new Vector3(0f, 6.5f, 0f);
+            pillar.transform.localScale = new Vector3(0.36f, 6.5f, 0.36f);
             Object.DestroyImmediate(pillar.GetComponent<Collider>());
             pillar.GetComponent<Renderer>().sharedMaterial = beaconMat;
 
@@ -1626,8 +1782,7 @@ namespace CityCourier.Editor
                 var ti = AssetImporter.GetAtPath(texPath) as TextureImporter;
                 if (ti != null)
                 {
-                    ti.alphaIsTransparency = true;
-                    ti.wrapMode = TextureWrapMode.Clamp;
+                    ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp;
                     ti.SaveAndReimport();
                 }
             }
