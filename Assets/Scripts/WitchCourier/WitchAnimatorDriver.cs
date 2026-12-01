@@ -4,153 +4,254 @@ using UnityEngine;
 namespace WitchCourier
 {
     /// <summary>
-    /// Smoothly animates the Blender 5.3 WitchArmature skeleton in real time with Genshin/WuWa responsiveness:
-    /// breathing idle, energetic sprint, dynamic wind-blown cape & twin-tails, wall-run lean, low slide,
-    /// and signature Magic Broom Gliding (smoothly bringing the broom from her back to directly beneath her seat!).
+    /// Drives our VRoid Anime Witch-Courier Heroine via a real Unity Humanoid Animator
+    /// (Quaternius CC0 locomotion clips: Idle, Walk, Run, Sprint, Jump, Fall, Land, Slide, BroomSit, Spell),
+    /// plus genuine LateUpdate SpringBone physics on VRoid Hair & Baroque Skirt chains,
+    /// natural anime eye blinking / joyful broom-ride expressions, and smooth world-meter Magic Broom mounting!
+    /// ZERO scaled-hips offsets -> feet stay 100% grounded on Y = 0 and character NEVER detaches from camera!
     /// </summary>
     public sealed class WitchAnimatorDriver : MonoBehaviour
     {
         public WitchCourierController Controller;
         public Transform ArmatureRoot;
+        public Animator HumanoidAnimator;
+        public Transform MagicBroomTransform;
         public ParticleSystem BroomSparkleVFX;
         public ParticleSystem DashBurstVFX;
         public ParticleSystem GaleBurstVFX;
 
-        private readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
-        private readonly Dictionary<string, Quaternion> baseRot = new Dictionary<string, Quaternion>();
-        private readonly Dictionary<string, Vector3> basePos = new Dictionary<string, Vector3>();
+        private sealed class SpringBoneNode
+        {
+            public Transform Bone;
+            public Quaternion RestLocalRot;
+            public Vector3 CurrentEuler;
+            public Vector3 AngularVel;
+            public float Stiffness;
+            public float Drag;
+            public float WindInfluence;
+        }
 
-        private float animTime;
-        private float glideBlend;
-        private float runBlend;
-        private float slideBlend;
-        private float airBlend;
-        private float wallBlend;
+        private static readonly int HashSpeed = Animator.StringToHash("Speed");
+        private static readonly int HashGrounded = Animator.StringToHash("Grounded");
+        private static readonly int HashVertVel = Animator.StringToHash("VerticalVel");
+        private static readonly int HashOnBroom = Animator.StringToHash("OnBroom");
+        private static readonly int HashSliding = Animator.StringToHash("Sliding");
+        private static readonly int HashDash = Animator.StringToHash("Dash");
+        private static readonly int HashGale = Animator.StringToHash("Gale");
+
+        private readonly List<SpringBoneNode> springNodes = new List<SpringBoneNode>();
+        private SkinnedMeshRenderer faceMesh;
+        private int blinkIdx = -1;
+        private int joyIdx = -1;
+        private int funIdx = -1;
+
+        private float blinkTimer = 2.4f;
+        private float blinkPhase;
+        private float joyWeight;
+        private float broomBlend;
+        private float hoverTime;
+        private Vector3 prevWorldPos;
         private bool initialized;
 
         private void Start()
         {
-            CacheBones();
+            InitializeRig();
+            prevWorldPos = transform.position;
             if (Controller != null)
             {
-                Controller.OnDashTriggered += () => { if (DashBurstVFX != null) DashBurstVFX.Play(); };
-                Controller.OnArcaneGaleCast += () => { if (GaleBurstVFX != null) GaleBurstVFX.Play(); };
+                Controller.OnDashTriggered += () =>
+                {
+                    if (DashBurstVFX != null) DashBurstVFX.Play();
+                    if (HumanoidAnimator != null && HumanoidAnimator.runtimeAnimatorController != null)
+                        HumanoidAnimator.SetTrigger(HashDash);
+                };
+                Controller.OnArcaneGaleCast += () =>
+                {
+                    if (GaleBurstVFX != null) GaleBurstVFX.Play();
+                    if (HumanoidAnimator != null && HumanoidAnimator.runtimeAnimatorController != null)
+                        HumanoidAnimator.SetTrigger(HashGale);
+                };
             }
         }
 
-        private void CacheBones()
+        private void InitializeRig()
         {
             if (initialized) return;
             Transform root = ArmatureRoot != null ? ArmatureRoot : transform;
+
+            if (HumanoidAnimator == null)
+                HumanoidAnimator = root.GetComponentInChildren<Animator>(true);
+            if (HumanoidAnimator != null)
+                HumanoidAnimator.applyRootMotion = false;
+
+            // Discover VRoid Face SkinnedMeshRenderer & BlendShapes (Blink / Joy / Fun!)
+            foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (smr.sharedMesh == null || smr.sharedMesh.blendShapeCount == 0) continue;
+                faceMesh = smr;
+                var m = smr.sharedMesh;
+                for (int i = 0; i < m.blendShapeCount; i++)
+                {
+                    string bn = m.GetBlendShapeName(i);
+                    if (bn.Contains("Fcl_EYE_Close") && !bn.Contains("_L") && !bn.Contains("_R")) blinkIdx = i;
+                    else if (bn.Contains("Fcl_ALL_Joy")) joyIdx = i;
+                    else if (bn.Contains("Fcl_ALL_Fun")) funIdx = i;
+                }
+                break;
+            }
+
+            // Discover VRoid SpringBone Hair, Skirt, and Baroque Sleeve joints for Genshin-style flowing motion!
+            springNodes.Clear();
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
-                if (!bones.ContainsKey(t.name))
+                string n = t.name;
+                bool isHair = n.StartsWith("HairJoint-");
+                bool isSkirt = n.Contains("Skirt");
+                bool isSleeve = n.Contains("TipSleeve") || n.Contains("LowerSleeve");
+                if (!isHair && !isSkirt && !isSleeve) continue;
+
+                springNodes.Add(new SpringBoneNode
                 {
-                    bones[t.name] = t;
-                    baseRot[t.name] = t.localRotation;
-                    basePos[t.name] = t.localPosition;
-                }
+                    Bone = t,
+                    RestLocalRot = t.localRotation,
+                    Stiffness = isHair ? 55f : (isSkirt ? 68f : 75f),
+                    Drag = isHair ? 6.5f : 7.5f,
+                    WindInfluence = isHair ? 1.0f : (isSkirt ? 0.55f : 0.45f)
+                });
             }
-            initialized = bones.Count > 0;
+
+            initialized = true;
+        }
+
+        private void Update()
+        {
+            if (Controller == null) return;
+            if (!initialized) InitializeRig();
+
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            hoverTime += dt;
+
+            bool onBroom = Controller.IsOnBroom;
+            broomBlend = Mathf.MoveTowards(broomBlend, onBroom ? 1f : 0f, dt * 6.5f);
+
+            // Feed clean parameters to Unity Humanoid Animator (ZERO raw bone teleportation!)
+            if (HumanoidAnimator != null && HumanoidAnimator.runtimeAnimatorController != null)
+            {
+                HumanoidAnimator.SetFloat(HashSpeed, Controller.HorizontalSpeed, 0.08f, dt);
+                HumanoidAnimator.SetBool(HashGrounded, Controller.IsGrounded);
+                HumanoidAnimator.SetFloat(HashVertVel, Controller.VerticalSpeed);
+                HumanoidAnimator.SetBool(HashOnBroom, onBroom);
+                HumanoidAnimator.SetBool(HashSliding, Controller.IsSliding);
+            }
+
+            // Keep visual root cleanly planted at exact Y = 0 on ground; subtle +/-3.5cm hover breath ONLY while airborne on Magic Broom!
+            if (Controller.VisualRoot != null)
+            {
+                float broomHoverY = onBroom ? (0.12f + 0.035f * Mathf.Sin(hoverTime * 3.6f)) : 0f;
+                float broomBankZ = -Controller.TurnInputRate * (onBroom ? 15f : (Controller.IsWallRunning ? 0f : 4f));
+                float wallRollZ = Controller.IsWallRunning ? -Controller.WallRunSide * 16f : 0f;
+                float broomPitchX = onBroom ? Mathf.Clamp(-Controller.VerticalSpeed * 1.8f + Controller.HorizontalSpeed * 0.45f, -14f, 16f) : 0f;
+
+                Vector3 targetLocalPos = new Vector3(0f, broomHoverY * broomBlend, 0f);
+                Quaternion targetLocalRot = Quaternion.Euler(broomPitchX * broomBlend, 0f, broomBankZ + wallRollZ);
+
+                Controller.VisualRoot.localPosition = Vector3.Lerp(Controller.VisualRoot.localPosition, targetLocalPos, 1f - Mathf.Exp(-14f * dt));
+                Controller.VisualRoot.localRotation = Quaternion.Slerp(Controller.VisualRoot.localRotation, targetLocalRot, 1f - Mathf.Exp(-12f * dt));
+            }
+
+            // Smooth world-meter Magic Broom positioning (MagicBroomPivot has +Z = lantern front, -Z = straw tail):
+            // On foot -> stylishly holstered diagonally across her lower back (clear of hat & face!);
+            // On Broom -> horizontal right beneath her seated hips!
+            if (MagicBroomTransform != null)
+            {
+                float gentleFloat = 0.020f * Mathf.Sin(hoverTime * 2.6f);
+                Vector3 backPos = new Vector3(-0.04f, 0.92f + gentleFloat, -0.25f);
+                Quaternion backRot = Quaternion.Euler(34f, -118f, 0f);
+
+                float ridePitch = Mathf.Clamp(-Controller.VerticalSpeed * 2.2f + 2.5f * Mathf.Sin(hoverTime * 3.0f), -16f, 16f);
+                float rideBank = -Controller.TurnInputRate * 18f;
+                Vector3 ridePos = new Vector3(0f, 0.62f + 0.03f * Mathf.Sin(hoverTime * 3.6f), 0.14f);
+                Quaternion rideRot = Quaternion.Euler(ridePitch, 0f, rideBank);
+
+                MagicBroomTransform.localPosition = Vector3.Lerp(backPos, ridePos, broomBlend);
+                MagicBroomTransform.localRotation = Quaternion.Slerp(backRot, rideRot, broomBlend);
+            }
+
+            // Sparkle particle trail when riding Magic Broom or Sprinting/Dashing
+            if (BroomSparkleVFX != null)
+            {
+                var em = BroomSparkleVFX.emission;
+                em.enabled = onBroom || Controller.IsDashing || Controller.State == WitchMoveState.Sprint;
+            }
+
+            UpdateAnimeExpressions(dt, onBroom);
         }
 
         private void LateUpdate()
         {
-            if (Controller == null) return;
-            if (!initialized) CacheBones();
+            if (Controller == null || !initialized) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.033f);
+            if (dt <= 0f) return;
 
-            float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            float spd = Controller.HorizontalSpeed;
-            bool gliding = Controller.IsBroomGliding;
-            bool sliding = Controller.IsSliding;
-            bool wallRun = Controller.IsWallRunning;
-            bool grounded = Controller.IsGrounded;
+            // Compute character velocity in local frame for real Genshin-style hair & skirt spring sway!
+            Vector3 worldVel = (transform.position - prevWorldPos) / dt;
+            prevWorldPos = transform.position;
+            Vector3 localVel = transform.InverseTransformDirection(worldVel);
 
-            glideBlend = Mathf.MoveTowards(glideBlend, gliding ? 1f : 0f, dt * 6.5f);
-            slideBlend = Mathf.MoveTowards(slideBlend, sliding ? 1f : 0f, dt * 9f);
-            wallBlend = Mathf.MoveTowards(wallBlend, wallRun ? 1f : 0f, dt * 8f);
-            airBlend = Mathf.MoveTowards(airBlend, (!grounded && !gliding && !wallRun) ? 1f : 0f, dt * 7f);
-            float targetRun = (grounded && !sliding && !gliding) ? Mathf.Clamp01(spd / 7.5f) : (wallRun ? 1f : 0f);
-            runBlend = Mathf.MoveTowards(runBlend, targetRun, dt * 9f);
+            float windFwd = Mathf.Clamp(localVel.z * 2.2f, -12f, 26f) + 2.5f * Mathf.Sin(hoverTime * 2.1f);
+            float windSide = Mathf.Clamp(-localVel.x * 2.4f - Controller.TurnInputRate * 14f, -18f, 18f);
+            float windVert = Mathf.Clamp(-localVel.y * 1.4f, -12f, 18f);
 
-            float cycleSpeed = gliding ? 3.2f : (spd > 8.5f ? 11.5f : (spd > 0.5f ? 8.5f : 2.2f));
-            animTime += dt * cycleSpeed;
-
-            float s = Mathf.Sin(animTime);
-            float c = Mathf.Cos(animTime);
-            float s2 = Mathf.Sin(animTime * 2f);
-
-            // Toggle continuous magic sparkle particles during Broom Glide / Sprint Dash
-            if (BroomSparkleVFX != null)
+            for (int i = 0; i < springNodes.Count; i++)
             {
-                var em = BroomSparkleVFX.emission;
-                em.enabled = gliding || Controller.IsDashing || Controller.State == WitchMoveState.Sprint;
+                var node = springNodes[i];
+                if (node.Bone == null) continue;
+
+                float phase = hoverTime * 3.2f + i * 0.65f;
+                Vector3 targetEuler = new Vector3(
+                    (windFwd + windVert * 0.6f + 2.2f * Mathf.Sin(phase)) * node.WindInfluence,
+                    0f,
+                    (windSide + 1.8f * Mathf.Cos(phase * 0.85f)) * node.WindInfluence
+                );
+
+                // Critically damped spring integration applied cleanly relative to RestLocalRot (never accumulates!)
+                Vector3 accel = (targetEuler - node.CurrentEuler) * node.Stiffness - node.AngularVel * node.Drag;
+                node.AngularVel += accel * dt;
+                node.CurrentEuler += node.AngularVel * dt;
+                node.CurrentEuler.x = Mathf.Clamp(node.CurrentEuler.x, -20f, 24f);
+                node.CurrentEuler.z = Mathf.Clamp(node.CurrentEuler.z, -16f, 16f);
+
+                node.Bone.localRotation = node.RestLocalRot * Quaternion.Euler(node.CurrentEuler);
             }
-
-            // Reset to rest pose, then layer procedural anime kinematics
-            float bankDeg = -Controller.TurnInputRate * (gliding ? 22f : 10f);
-            float wallRoll = wallRun ? -Controller.WallRunSide * 18f : 0f;
-
-            // Hips vertical bob & overall lean
-            float hipsBob = (0.012f * s) * (1f - runBlend) + (0.045f * Mathf.Abs(s) - 0.03f) * runBlend
-                            + (0.14f + 0.04f * s) * glideBlend - 0.36f * slideBlend;
-            float hipsPitch = 10f * runBlend + 6f * glideBlend - 36f * slideBlend;
-            float hipsYaw = 14f * glideBlend;
-            ApplyBone("Hips", new Vector3(0f, hipsBob, 0f), new Vector3(hipsPitch, hipsYaw, bankDeg + wallRoll));
-
-            // Spine & Chest energetic anime posture
-            ApplyBone("Spine", Vector3.zero, new Vector3(12f * runBlend + 10f * glideBlend + 18f * slideBlend, 6f * s * runBlend - 8f * glideBlend, 0f));
-            ApplyBone("Chest", Vector3.zero, new Vector3(6f * runBlend + 2f * s * (1f - runBlend), -9f * s * runBlend, 0f));
-            ApplyBone("Head", Vector3.zero, new Vector3(-14f * runBlend - 10f * glideBlend + 16f * slideBlend, 3f * c * (1f - runBlend) - 6f * glideBlend, -bankDeg * 0.4f));
-
-            // Secondary wind-blown hair & burgundy cape physics (pure Genshin/WuWa visual juice!)
-            float windPush = Mathf.Clamp(spd * 3.4f, 5f, 48f) + (gliding ? 18f : 0f);
-            ApplyBone("CapeBack", Vector3.zero, new Vector3(windPush + 7f * s2, 0f, bankDeg * 0.6f));
-            ApplyBone("HairBack", Vector3.zero, new Vector3(windPush * 0.85f + 6f * s2, 0f, bankDeg * 0.5f));
-            ApplyBone("HairTwinL", Vector3.zero, new Vector3(windPush * 0.92f + 8f * s2, 0f, 10f + windPush * 0.25f));
-            ApplyBone("HairTwinR", Vector3.zero, new Vector3(windPush * 0.92f + 8f * s2, 0f, -10f - windPush * 0.25f));
-            ApplyBone("HatBone", Vector3.zero, new Vector3(-windPush * 0.14f, 0f, bankDeg * 0.25f));
-
-            // Arms
-            float armSwing = 44f * s * runBlend;
-            ApplyBone("UpperArm_L", Vector3.zero, new Vector3(
-                -armSwing + 42f * glideBlend + 25f * airBlend - 25f * slideBlend,
-                0f,
-                -10f + 22f * glideBlend - 26f * airBlend));
-            ApplyBone("LowerArm_L", Vector3.zero, new Vector3(16f + 34f * runBlend + 22f * glideBlend, 0f, 14f * glideBlend));
-
-            ApplyBone("UpperArm_R", Vector3.zero, new Vector3(
-                armSwing + 32f * glideBlend - 20f * airBlend + 32f * slideBlend,
-                0f,
-                10f - 24f * glideBlend + 26f * airBlend));
-            ApplyBone("LowerArm_R", Vector3.zero, new Vector3(16f + 34f * runBlend + 28f * glideBlend, 0f, -14f * glideBlend));
-
-            // Legs
-            float legSwing = 46f * s * runBlend;
-            float kneeL = (-Mathf.Max(0f, -56f * s) - 12f) * runBlend - 66f * glideBlend - 46f * airBlend - 12f * slideBlend;
-            float kneeR = (-Mathf.Max(0f, 56f * s) - 12f) * runBlend - 56f * glideBlend - 22f * airBlend - 72f * slideBlend;
-
-            ApplyBone("Thigh_L", Vector3.zero, new Vector3(legSwing + 54f * glideBlend + 34f * airBlend + 62f * slideBlend, 0f, 6f * glideBlend));
-            ApplyBone("Shin_L", Vector3.zero, new Vector3(kneeL, 0f, 0f));
-            ApplyBone("Thigh_R", Vector3.zero, new Vector3(-legSwing + 42f * glideBlend - 12f * airBlend + 30f * slideBlend, 0f, -8f * glideBlend));
-            ApplyBone("Shin_R", Vector3.zero, new Vector3(kneeR, 0f, 0f));
-
-            // Signature Magic Broom positioning: smoothly transitions from diagonal back-carry -> right beneath her for Broom Gliding!
-            Vector3 broomBackPos = new Vector3(0.04f, 0.03f * s, -0.06f);
-            Vector3 broomBackRot = new Vector3(18f, -74f, 48f);
-            Vector3 broomRidePos = new Vector3(0.0f, -0.20f + 0.035f * s, 0.24f);
-            Vector3 broomRideRot = new Vector3(-7f + 2f * s, 0f, bankDeg * 0.5f);
-
-            Vector3 bPos = Vector3.Lerp(broomBackPos, broomRidePos, glideBlend);
-            Vector3 bRot = Vector3.Lerp(broomBackRot, broomRideRot, glideBlend);
-            ApplyBone("BroomBone", bPos, bRot);
         }
 
-        private void ApplyBone(string boneName, Vector3 offsetPos, Vector3 offsetEulerDeg)
+        private void UpdateAnimeExpressions(float dt, bool onBroom)
         {
-            if (!bones.TryGetValue(boneName, out var tr)) return;
-            tr.localPosition = basePos[boneName] + offsetPos;
-            tr.localRotation = baseRot[boneName] * Quaternion.Euler(offsetEulerDeg);
+            if (faceMesh == null) return;
+
+            // Natural anime eye blink every 2.8 - 5.2 seconds
+            blinkTimer -= dt;
+            float blinkWeight = 0f;
+            if (blinkTimer <= 0f)
+            {
+                blinkPhase += dt * 11.5f;
+                if (blinkPhase >= Mathf.PI)
+                {
+                    blinkPhase = 0f;
+                    blinkTimer = Random.Range(2.8f, 5.2f);
+                }
+                else
+                {
+                    blinkWeight = Mathf.Sin(blinkPhase) * 100f;
+                }
+            }
+            if (blinkIdx >= 0) faceMesh.SetBlendShapeWeight(blinkIdx, blinkWeight);
+
+            // Cheerful anime smile while gliding/flying on her Magic Broom!
+            float targetJoy = onBroom ? 42f : 12f;
+            joyWeight = Mathf.MoveTowards(joyWeight, targetJoy, dt * 80f);
+            if (funIdx >= 0) faceMesh.SetBlendShapeWeight(funIdx, joyWeight);
+            else if (joyIdx >= 0) faceMesh.SetBlendShapeWeight(joyIdx, joyWeight * 0.7f);
         }
     }
 }

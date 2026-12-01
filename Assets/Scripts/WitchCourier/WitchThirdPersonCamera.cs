@@ -5,35 +5,38 @@ namespace WitchCourier
 {
     /// <summary>
     /// Silky Genshin Impact / Wuthering Waves 3rd-person orbit action camera:
-    /// smooth spring pivot, mouse orbit + scroll zoom, Dynamic FOV on Sprint/Glide/Dash,
-    /// soft wall-run roll, 2-stage smooth landing spring, and SphereCast wall-collision avoidance.
+    /// tight smooth tracking through jumps and Magic Broom Flight (NEVER loses character off-screen!),
+    /// mouse orbit + scroll zoom, Dynamic FOV, soft wall-run roll, 2-stage landing spring,
+    /// and damped SphereCast obstacle avoidance.
     /// </summary>
     public sealed class WitchThirdPersonCamera : MonoBehaviour
     {
         public WitchCourierController Target;
-        public Vector3 PivotOffset = new Vector3(0f, 1.48f, 0f);
-        public float Distance = 4.6f;
-        public float MinDistance = 2.8f;
-        public float MaxDistance = 8.2f;
+        public Vector3 PivotOffset = new Vector3(0f, 1.42f, 0f);
+        public float Distance = 4.3f;
+        public float MinDistance = 2.6f;
+        public float MaxDistance = 8.0f;
         public float MouseSensitivity = 0.14f;
-        public float MinPitch = -22f;
+        public float MinPitch = -25f;
         public float MaxPitch = 68f;
 
         [Header("Dynamic Genshin/WuWa Feel")]
-        public float BaseFov = 60f;
-        public float SprintFov = 67f;
-        public float GlideFov = 73f;
-        public float WallRunRollDeg = 5.5f;
+        public float BaseFov = 58f;
+        public float SprintFov = 65f;
+        public float GlideFov = 70f;
+        public float WallRunRollDeg = 5.0f;
 
         private Camera cam;
         private float yaw;
-        private float pitch = 14f;
+        private float pitch = 13f;
         private float currentRoll;
         private float targetLandingDip;
         private float currentLandingDip;
         private float landingDipVel;
+        private float smoothDist;
         private Vector3 smoothPivot;
         private bool initialized;
+        private int solidMask;
 
         public void SetLook(float newYaw, float newPitch, float newDist = -1f)
         {
@@ -47,13 +50,15 @@ namespace WitchCourier
         {
             if (Target == null) return;
             smoothPivot = Target.transform.position + PivotOffset;
+            smoothDist = Distance;
             initialized = true;
-            ApplyCameraTransform(1f);
+            ApplyCameraTransform(1f, immediate: true);
         }
 
         private void Awake()
         {
             cam = GetComponent<Camera>();
+            solidMask = ~LayerMask.GetMask("Ignore Raycast");
         }
 
         private void OnEnable()
@@ -73,7 +78,7 @@ namespace WitchCourier
 
         private void HandleLanded(float impactSpeed)
         {
-            targetLandingDip = Mathf.Clamp((impactSpeed - 4f) * 0.025f, 0.03f, 0.18f);
+            targetLandingDip = Mathf.Clamp((impactSpeed - 4f) * 0.022f, 0.02f, 0.15f);
         }
 
         private void LateUpdate()
@@ -82,7 +87,6 @@ namespace WitchCourier
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (!initialized) SnapImmediate();
 
-            // Cursor lock/unlock like Genshin (click to lock, Tab or Esc to free cursor)
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             if (!Target.UseTestOverride && kb != null && (kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
@@ -97,7 +101,6 @@ namespace WitchCourier
                 Cursor.visible = false;
             }
 
-            // Orbit input
             if (!Target.UseTestOverride && mouse != null && Cursor.lockState == CursorLockMode.Locked)
             {
                 Vector2 delta = mouse.delta.ReadValue();
@@ -111,41 +114,44 @@ namespace WitchCourier
                     Distance = Mathf.Clamp(Distance - scroll * 0.004f, MinDistance, MaxDistance);
             }
 
-            // Two-stage smooth landing spring (zero 1-frame snap!)
-            targetLandingDip = Mathf.MoveTowards(targetLandingDip, 0f, dt * 1.15f);
+            targetLandingDip = Mathf.MoveTowards(targetLandingDip, 0f, dt * 1.2f);
             currentLandingDip = Mathf.SmoothDamp(currentLandingDip, targetLandingDip, ref landingDipVel, 0.08f, Mathf.Infinity, dt);
 
-            // Smooth pivot follow
+            // Tight smooth pivot tracking keeps the Witch 100% centered on-screen during sprints, jumps & broom flight!
             Vector3 desiredPivot = Target.transform.position + PivotOffset + Vector3.down * currentLandingDip;
-            smoothPivot = Vector3.Lerp(smoothPivot, desiredPivot, 1f - Mathf.Exp(-18f * dt));
+            float followT = 1f - Mathf.Exp(-22f * dt);
+            smoothPivot = Vector3.Lerp(smoothPivot, desiredPivot, followT);
 
-            // Dynamic FOV & subtle wall-run roll
             if (cam != null)
             {
-                float targetFov = Target.IsBroomGliding || Target.IsDashing
+                float targetFov = Target.IsOnBroom || Target.IsDashing
                     ? GlideFov
-                    : Mathf.Lerp(BaseFov, SprintFov, Mathf.InverseLerp(6f, 11.4f, Target.HorizontalSpeed));
+                    : Mathf.Lerp(BaseFov, SprintFov, Mathf.InverseLerp(5.5f, 10.6f, Target.HorizontalSpeed));
                 cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, targetFov, 1f - Mathf.Exp(-6.5f * dt));
             }
             float targetRoll = Target.IsWallRunning ? Target.WallRunSide * WallRunRollDeg : 0f;
             currentRoll = Mathf.Lerp(currentRoll, targetRoll, 1f - Mathf.Exp(-8f * dt));
 
-            ApplyCameraTransform(dt);
+            ApplyCameraTransform(dt, immediate: false);
         }
 
-        private void ApplyCameraTransform(float dt)
+        private void ApplyCameraTransform(float dt, bool immediate)
         {
             Quaternion orbit = Quaternion.Euler(pitch, yaw, currentRoll);
             Vector3 dir = orbit * Vector3.back;
-            float dist = Distance + (Target.IsBroomGliding ? 0.85f : 0f);
+            float desiredDist = Distance + (Target.IsOnBroom ? 0.75f : 0f);
 
-            int mask = ~LayerMask.GetMask("Ignore Raycast");
-            if (Physics.SphereCast(smoothPivot, 0.28f, dir, out RaycastHit hit, dist, mask, QueryTriggerInteraction.Ignore))
+            if (Physics.SphereCast(smoothPivot, 0.26f, dir, out RaycastHit hit, desiredDist, solidMask, QueryTriggerInteraction.Ignore))
             {
-                dist = Mathf.Clamp(hit.distance - 0.12f, 1.1f, dist);
+                desiredDist = Mathf.Clamp(hit.distance - 0.14f, 1.35f, desiredDist);
             }
 
-            transform.position = smoothPivot + dir * dist;
+            if (immediate || desiredDist < smoothDist)
+                smoothDist = immediate ? desiredDist : Mathf.Lerp(smoothDist, desiredDist, 1f - Mathf.Exp(-24f * dt));
+            else
+                smoothDist = Mathf.Lerp(smoothDist, desiredDist, 1f - Mathf.Exp(-8f * dt));
+
+            transform.position = smoothPivot + dir * smoothDist;
             transform.rotation = orbit;
         }
     }

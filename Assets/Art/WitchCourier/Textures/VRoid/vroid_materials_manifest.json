@@ -1,0 +1,450 @@
+[
+  {
+    "name": "F00_000_00_FaceMouth_00_FACE",
+    "alphaMode": "OPAQUE",
+    "alphaCutoff": 0.5,
+    "doubleSided": false,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "textureFile": "TX_VRoid_00_F00_000_FaceMouth_00.png",
+    "vrmColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmShadeColor": [
+      0.97,
+      0.81,
+      0.86,
+      1
+    ],
+    "vrmOutlineWidth": 0.165,
+    "vrmRenderQueue": 2000,
+    "vrmBlendMode": 0
+  },
+  {
+    "name": "F00_000_00_EyeWhite_00_EYE",
+    "alphaMode": "OPAQUE",
+    "alphaCutoff": 0.5,
+    "doubleSided": false,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "textureFile": "TX_VRoid_04_F00_000_EyeWhite_00.png",
+    "vrmColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmShadeColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmOutlineWidth": 0.165,
+    "vrmRenderQueue": 2000,
+    "vrmBlendMode": 0
+  },
+  {
+    "name": "F00_000_00_FaceEyeline_00_FACE",
+    "alphaMode": "BLEND",
+    "alphaCutoff": 0.5,
+    "doubleSided": true,
+    "baseColorFactor": [
+      0.174647391,
+      0.07618539,
+      0.0395462476,
+      1
+    ],
+    "textureFile": "TX_VRoid_05_F00_000_FaceEyeline_00.png",
+    "vrmColor": [
+      0.454901963,
+      0.305882365,
+      0.21960786,
+      1
+    ],
+    "vrmShadeColor": [
+      0.4056604,
+      0.199631721,
+      0.120550022,
+      1
+    ],
+    "vrmOutlineWidth": 0.165,
+    "vrmRenderQueue": 3000,
+    "vrmBlendMode": 2
+  },
+  {
+    "name": "F00_000_00_FaceEyelash_00_FACE",
+    "alphaMode": "BLEND",
+    "alphaCutoff": 0.5,
+    "doubleSided": true,
+    "baseColorFactor": [
+      0.165338323,
+      0.02223819,
+      0.02223819,
+      1
+    ],
+    "textureFile": "TX_VRoid_07_F00_000_FaceEyelash_00.png",
+    "vrmColor": [
+      0.4433962,
+      0.161044836,
+      0.161044836,
+      1
+    ],
+    "vrmShadeColor": [
+      0.4056604,
+      0.199631721,
+      0.120550022,
+      1
+    ],
+    "vrmOutlineWidth": 0.165,
+    "vrmRenderQueue": 4500,
+    "vrmBlendMode": 2
+  },
+  {
+    "name": "F00_000_00_FaceBrow_00_FACE",
+    "alphaMode": "BLEND",
+    "alphaCutoff": 0.5,
+    "doubleSided": true,
+    "baseColorFactor": [
+      0.8879232,
+      0.8148467,
+      0.5775805,
+      1
+    ],
+    "textureFile": "TX_VRoid_08_F00_000_FaceBrow_00.png",
+    "vrmColor": [
+      0.9490196,
+      0.9137255,
+      0.784313738,
+      1
+    ],
+    "vrmShadeColor": [
+      0.921568632,
+      0.75686276,
+      0.6901961,
+      1
+    ],
+    "vrmOutlineWidth": 0.193,
+    "vrmRenderQueue": 3000,
+    "vrmBlendMode": 2
+  },
+  {
+    "name": "F00_000_00_EyeIris_00_EYE",
+    "alphaMode": "MASK",
+    "alphaCutoff": 0.5,
+    "doubleSided": false,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "textureFile": "TX_VRoid_09_F00_000_EyeIris_00.png",
+    "vrmColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmShadeColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmOutlineWidth": 0.165,
+    "vrmRenderQueue": 2450,
+    "vrmBlendMode": 1
+  },
+  {
+    "name": "F00_000_00_EyeHighlight_00_EYE",
+    "alphaMode": "BLEND",
+    "alphaCutoff": 0.5,
+    "doubleSided": true,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "textureFile": "TX_VRoid_10_F00_000_EyeHighlight_00.png",
+    "vrmColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmShadeColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmOutlineWidth": 0.165,
+    "vrmRenderQueue": 3000,
+    "vrmBlendMode": 2
+  },
+  {
+    "name": "F00_000_00_Face_00_SKIN",
+    "alphaMode": "OPAQUE",
+    "alphaCutoff": 0.5,
+    "doubleSided": false,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "textureFile": "TX_VRoid_11_F00_000_Face_00.png",
+    "vrmColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmShadeColor": [
+      1,
+      0.837951958,
+      0.8349056,
+      1
+    ],
+    "vrmOutlineWidth": 0.075,
+    "vrmRenderQueue": 2000,
+    "vrmBlendMode": 0
+  },
+  {
+    "name": "F00_000_00_EyeExtra_01_EYE",
+    "alphaMode": "BLEND",
+    "alphaCutoff": 0.5,
+    "doubleSided": false,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "textureFile": "TX_VRoid_14_F00_000_00_EyeExtra_01.png",
+    "vrmColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmShadeColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmOutlineWidth": 0.193,
+    "vrmRenderQueue": 3000,
+    "vrmBlendMode": 2
+  },
+  {
+    "name": "F00_002_02_Body_00_SKIN",
+    "alphaMode": "MASK",
+    "alphaCutoff": 0.5,
+    "doubleSided": false,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "textureFile": "TX_VRoid_15_F00_002_Body_00.png",
+    "vrmColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmShadeColor": [
+      0.97,
+      0.81,
+      0.86,
+      1
+    ],
+    "vrmOutlineWidth": 0.075,
+    "vrmRenderQueue": 2450,
+    "vrmBlendMode": 1
+  },
+  {
+    "name": "F00_002_01_Tops_01_CLOTH",
+    "alphaMode": "MASK",
+    "alphaCutoff": 0.5,
+    "doubleSided": true,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "textureFile": "TX_VRoid_17_F00_002_Onepiece_01.png",
+    "vrmColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmShadeColor": [
+      0.823907554,
+      0.8117647,
+      0.968627453,
+      1
+    ],
+    "vrmOutlineWidth": 0.075,
+    "vrmRenderQueue": 2450,
+    "vrmBlendMode": 1
+  },
+  {
+    "name": "F00_002_01_Shoes_01_CLOTH",
+    "alphaMode": "MASK",
+    "alphaCutoff": 0.5,
+    "doubleSided": true,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "textureFile": "TX_VRoid_18_F00_002_Shoes_01.png",
+    "vrmColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "vrmShadeColor": [
+      0.823907554,
+      0.8117647,
+      0.968627453,
+      1
+    ],
+    "vrmOutlineWidth": 0.075,
+    "vrmRenderQueue": 2450,
+    "vrmBlendMode": 1
+  },
+  {
+    "name": "F00_000_HairBack_00_HAIR",
+    "alphaMode": "BLEND",
+    "alphaCutoff": 0.5,
+    "doubleSided": false,
+    "baseColorFactor": [
+      0.885429263,
+      0.8742137,
+      0.6107908,
+      1
+    ],
+    "textureFile": "TX_VRoid_19_F00_000_HairBack_00.png",
+    "vrmColor": [
+      0.9478437,
+      0.942531049,
+      0.804094553,
+      1
+    ],
+    "vrmShadeColor": [
+      0.860898733,
+      0.8104346,
+      0.7074844,
+      1
+    ],
+    "vrmOutlineWidth": 0.165,
+    "vrmRenderQueue": 3000,
+    "vrmBlendMode": 2
+  },
+  {
+    "name": "F00_000_Hair_00_HAIR_01",
+    "alphaMode": "MASK",
+    "alphaCutoff": 0.5,
+    "doubleSided": true,
+    "baseColorFactor": [
+      0.885429263,
+      0.8742137,
+      0.6107908,
+      1
+    ],
+    "textureFile": "TX_VRoid_22_F00_000_Hair_00_01.png",
+    "vrmColor": [
+      0.9478437,
+      0.942531049,
+      0.804094553,
+      1
+    ],
+    "vrmShadeColor": [
+      0.860898733,
+      0.8104346,
+      0.7074844,
+      1
+    ],
+    "vrmOutlineWidth": 0,
+    "vrmRenderQueue": 2450,
+    "vrmBlendMode": 1
+  },
+  {
+    "name": "F00_000_Hair_00_HAIR_02",
+    "alphaMode": "MASK",
+    "alphaCutoff": 0.5,
+    "doubleSided": true,
+    "baseColorFactor": [
+      0.8879232,
+      0.8713672,
+      0.6104956,
+      1
+    ],
+    "textureFile": "TX_VRoid_25_F00_000_Hair_00_02.png",
+    "vrmColor": [
+      0.9490196,
+      0.9411765,
+      0.8039216,
+      1
+    ],
+    "vrmShadeColor": [
+      0.940172136,
+      0.857064545,
+      0.760153353,
+      1
+    ],
+    "vrmOutlineWidth": 0,
+    "vrmRenderQueue": 2450,
+    "vrmBlendMode": 1
+  },
+  {
+    "name": "F00_000_Hair_00_HAIR_03",
+    "alphaMode": "MASK",
+    "alphaCutoff": 0.5,
+    "doubleSided": true,
+    "baseColorFactor": [
+      0.13807267,
+      0.5523524,
+      0.3634562,
+      1
+    ],
+    "textureFile": "TX_VRoid_26_F00_000_Hair_00_03.png",
+    "vrmColor": [
+      0.4073427,
+      0.7688394,
+      0.63700217,
+      1
+    ],
+    "vrmShadeColor": [
+      0.39648205,
+      0.4703224,
+      0.4773182,
+      1
+    ],
+    "vrmOutlineWidth": 0,
+    "vrmRenderQueue": 2450,
+    "vrmBlendMode": 1
+  }
+]

@@ -14,6 +14,7 @@ namespace WitchCourier
         Jump,
         Fall,
         BroomGlide,
+        BroomFly,
         WallRun,
         Slide
     }
@@ -22,29 +23,35 @@ namespace WitchCourier
     public sealed class WitchCourierController : MonoBehaviour
     {
         [Header("Core Speeds (Genshin / WuWa Feel)")]
-        public float WalkSpeed = 3.8f;
-        public float RunSpeed = 7.4f;
-        public float SprintSpeed = 11.4f;
-        public float DashSpeed = 17.5f;
-        public float GlideSpeed = 12.6f;
-        public float SlideSpeed = 14.5f;
-        public float WallRunSpeed = 11.2f;
+        public float WalkSpeed = 3.2f;
+        public float RunSpeed = 6.8f;
+        public float SprintSpeed = 10.6f;
+        public float DashSpeed = 16.0f;
+        public float GlideSpeed = 11.8f;
+        public float BroomFlySpeed = 13.5f;
+        public float BroomBoostSpeed = 18.0f;
+        public float BroomVerticalSpeed = 5.8f;
+        public float MaxFlightAltitude = 36.0f;
+        public float SlideSpeed = 12.5f;
+        public float WallRunSpeed = 10.2f;
 
         [Header("Jump, Gravity & Magic Broom Gliding")]
-        public float JumpHeight = 2.65f;
+        public float JumpHeight = 2.15f;
         public float Gravity = 24.0f;
+        public float MaxFallSpeed = 28.0f;
         public float GlideFallSpeed = 1.65f;
         public float AirControl = 0.72f;
         public float TurnSmoothSpeed = 14.0f;
 
         [Header("Stamina & Skills")]
         public float MaxStamina = 100f;
-        public float SprintStaminaCost = 14f;
-        public float GlideStaminaCost = 10f;
-        public float DashStaminaCost = 18f;
-        public float StaminaRegenRate = 28f;
-        public float ArcaneGaleCooldown = 5.0f;
-        public float ArcaneGaleUpSpeed = 12.8f;
+        public float SprintStaminaCost = 12f;
+        public float GlideStaminaCost = 7f;
+        public float BroomBoostStaminaCost = 14f;
+        public float DashStaminaCost = 16f;
+        public float StaminaRegenRate = 30f;
+        public float ArcaneGaleCooldown = 4.5f;
+        public float ArcaneGaleUpSpeed = 10.8f;
 
         [Header("References")]
         public Transform CameraTransform;
@@ -57,8 +64,11 @@ namespace WitchCourier
         public float DashRemainingCooldown { get; private set; }
         public Vector3 Velocity { get; private set; }
         public float HorizontalSpeed => new Vector3(Velocity.x, 0f, Velocity.z).magnitude;
+        public float VerticalSpeed => Velocity.y;
         public bool IsGrounded { get; private set; }
         public bool IsBroomGliding { get; private set; }
+        public bool IsBroomFlying { get; private set; }
+        public bool IsOnBroom => IsBroomGliding || IsBroomFlying;
         public bool IsWallRunning { get; private set; }
         public int WallRunSide { get; private set; } // -1 left wall, +1 right wall, 0 none
         public bool IsSliding => slideTimer > 0f;
@@ -66,7 +76,7 @@ namespace WitchCourier
         public float TurnInputRate { get; private set; }
         public Vector3 SafeRespawnPoint { get; set; }
 
-        // Events for Audio & VFX
+        // Events for Audio, Animator & VFX
         public event Action OnJumped;
         public event Action<float> OnLanded;
         public event Action OnDashTriggered;
@@ -82,15 +92,19 @@ namespace WitchCourier
         public Vector2 TestMoveInput { get; set; }
         public bool TestSprint { get; set; }
         public bool TestJumpQueued { get; set; }
+        public bool TestJumpHeld { get; set; }
         public bool TestDashQueued { get; set; }
         public bool TestGaleQueued { get; set; }
         public bool TestSlideQueued { get; set; }
+        public bool TestBroomToggleQueued { get; set; }
 
         private CharacterController cc;
         private Vector3 horizVel;
         private float vertVel;
+        private Vector3 groundNormal = Vector3.up;
         private float coyoteTimer;
         private float jumpBufferTimer;
+        private float jumpSuppressGroundTimer;
         private float dashTimer;
         private float slideTimer;
         private float stepDistanceAccum;
@@ -99,8 +113,9 @@ namespace WitchCourier
         private Vector3 wallNormal;
         private bool wasGrounded;
         private float prevYaw;
-        private float defaultHeight = 1.65f;
-        private float defaultCenterY = 0.825f;
+        private float defaultHeight = 1.66f;
+        private float defaultCenterY = 0.83f;
+        private int solidWorldMask;
 
         private void Awake()
         {
@@ -110,11 +125,13 @@ namespace WitchCourier
             CurrentStamina = MaxStamina;
             SafeRespawnPoint = transform.position;
             prevYaw = transform.eulerAngles.y;
+            solidWorldMask = ~LayerMask.GetMask("Ignore Raycast");
         }
 
         public void ApplyWindUpdraft(float upwardForce)
         {
-            windUpdraftBonus = Mathf.Max(windUpdraftBonus, upwardForce);
+            // Strict sane cap so updrafts feel like smooth Genshin Anemo currents, never sky-rocketing!
+            windUpdraftBonus = Mathf.Clamp(Mathf.Max(windUpdraftBonus, upwardForce), 0f, 7.2f);
         }
 
         public void TeleportTo(Vector3 pos, float yawDeg = 0f)
@@ -125,9 +142,11 @@ namespace WitchCourier
             horizVel = Vector3.zero;
             vertVel = 0f;
             IsBroomGliding = false;
+            IsBroomFlying = false;
             IsWallRunning = false;
             slideTimer = 0f;
             dashTimer = 0f;
+            jumpSuppressGroundTimer = 0f;
             cc.enabled = true;
         }
 
@@ -137,25 +156,42 @@ namespace WitchCourier
             if (dt <= 0f) return;
 
             ReadInputs(out Vector2 moveIn, out bool walkHeld, out bool sprintHeld,
-                out bool jumpPressed, out bool dashPressed, out bool slidePressed, out bool galePressed);
+                out bool jumpPressed, out bool jumpHeld, out bool descendHeld,
+                out bool dashPressed, out bool slidePressed, out bool galePressed, out bool broomTogglePressed);
 
             // Cooldowns
             if (ArcaneGaleRemainingCooldown > 0f) ArcaneGaleRemainingCooldown = Mathf.Max(0f, ArcaneGaleRemainingCooldown - dt);
             if (DashRemainingCooldown > 0f) DashRemainingCooldown = Mathf.Max(0f, DashRemainingCooldown - dt);
             if (wallRunGraceTimer > 0f) wallRunGraceTimer = Mathf.Max(0f, wallRunGraceTimer - dt);
+            if (jumpSuppressGroundTimer > 0f) jumpSuppressGroundTimer = Mathf.Max(0f, jumpSuppressGroundTimer - dt);
 
-            // Grounded check with small stability ray
-            IsGrounded = cc.isGrounded || Physics.SphereCast(transform.position + Vector3.up * 0.35f, 0.28f, Vector3.down, out _, 0.20f, ~LayerMask.GetMask("Ignore Raycast"), QueryTriggerInteraction.Ignore);
+            // Rock-solid ground detection:
+            // Only probe below feet when not right after jumping and not actively ascending in broom flight!
+            groundNormal = Vector3.up;
+            bool probeGround = false;
+            if (jumpSuppressGroundTimer <= 0f && vertVel <= 0.35f && !IsBroomFlying)
+            {
+                Vector3 sphereStart = transform.position + Vector3.up * (cc.radius + 0.08f);
+                if (Physics.SphereCast(sphereStart, cc.radius * 0.82f, Vector3.down, out RaycastHit gHit, 0.16f, solidWorldMask, QueryTriggerInteraction.Ignore))
+                {
+                    if (gHit.normal.y > 0.55f)
+                    {
+                        probeGround = true;
+                        groundNormal = gHit.normal;
+                    }
+                }
+            }
+            IsGrounded = (jumpSuppressGroundTimer <= 0f && !IsBroomFlying) && (cc.isGrounded || probeGround);
 
             if (IsGrounded)
             {
                 if (!wasGrounded)
                 {
                     float impact = Mathf.Abs(vertVel);
-                    if (impact > 3.5f) OnLanded?.Invoke(impact);
+                    if (impact > 4.0f) OnLanded?.Invoke(impact);
                     if (IsBroomGliding) StopBroomGlide();
                 }
-                coyoteTimer = 0.15f;
+                coyoteTimer = 0.14f;
                 IsWallRunning = false;
                 WallRunSide = 0;
                 if (vertVel < 0f) vertVel = -2.2f;
@@ -165,191 +201,268 @@ namespace WitchCourier
                 coyoteTimer = Mathf.Max(0f, coyoteTimer - dt);
             }
 
-            if (jumpPressed) jumpBufferTimer = 0.15f;
+            if (jumpPressed) jumpBufferTimer = 0.14f;
             else jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - dt);
 
-            // Camera-relative planar basis
+            // Camera-relative planar movement basis
             Vector3 camFwd = CameraTransform != null ? CameraTransform.forward : transform.forward;
             camFwd.y = 0f;
             if (camFwd.sqrMagnitude < 1e-4f) camFwd = Vector3.forward;
             camFwd.Normalize();
             Vector3 camRight = Vector3.Cross(Vector3.up, camFwd).normalized;
-            Vector3 wishDir = (camFwd * moveIn.y + camRight * moveIn.x);
+            Vector3 wishDir = camFwd * moveIn.y + camRight * moveIn.x;
             if (wishDir.sqrMagnitude > 1f) wishDir.Normalize();
 
-            // Skill [Q]: Arcane Gale Boost (Genshin Kazuha-style vertical updraft leap!)
+            // [F] Key: Free Magic Broom Mount / Dismount (smooth Kiki-style controllable broom riding!)
+            if (broomTogglePressed)
+            {
+                if (IsBroomFlying || IsBroomGliding)
+                {
+                    StopAllBroomModes();
+                }
+                else
+                {
+                    StartBroomFlight();
+                }
+                jumpBufferTimer = 0f;
+            }
+
+            // Skill [Q]: Arcane Gale Boost (crisp, controlled Genshin Kazuha-style vertical jump!)
             if (galePressed && ArcaneGaleRemainingCooldown <= 0f)
             {
                 ArcaneGaleRemainingCooldown = ArcaneGaleCooldown;
+                IsBroomFlying = false;
                 vertVel = ArcaneGaleUpSpeed;
                 IsGrounded = false;
                 coyoteTimer = 0f;
+                jumpSuppressGroundTimer = 0.16f;
                 slideTimer = 0f;
                 if (wishDir.sqrMagnitude > 0.05f)
                     horizVel = wishDir * SprintSpeed;
                 OnArcaneGaleCast?.Invoke();
             }
 
-            // WuWa Dash (Tap Shift while moving) or Slide (C key or Shift while moving fast + grounded)
-            if (slidePressed && IsGrounded && slideTimer <= 0f && horizVel.magnitude > 4.5f)
+            // Slide [C] or WuWa Dash [Shift / RMB]
+            if (!IsBroomFlying)
             {
-                slideTimer = 0.72f;
-                Vector3 sdir = wishDir.sqrMagnitude > 0.05f ? wishDir : transform.forward;
-                horizVel = sdir * SlideSpeed;
-                OnSlideTriggered?.Invoke();
-            }
-            else if (dashPressed && DashRemainingCooldown <= 0f && CurrentStamina >= DashStaminaCost && !IsBroomGliding)
-            {
-                DashRemainingCooldown = 0.65f;
-                dashTimer = 0.24f;
-                CurrentStamina = Mathf.Max(0f, CurrentStamina - DashStaminaCost);
-                Vector3 ddir = wishDir.sqrMagnitude > 0.05f ? wishDir : transform.forward;
-                horizVel = ddir * DashSpeed;
-                slideTimer = 0f;
-                OnDashTriggered?.Invoke();
-            }
-
-            // Jump, Wall-Jump, and Mid-Air Magic Broom Gliding (Space)!
-            if (jumpPressed && !IsGrounded && coyoteTimer <= 0f && !IsWallRunning)
-            {
-                // Toggle Magic Broom Gliding in mid-air (Genshin Wind Glider + Kiki Broom!)
-                if (IsBroomGliding)
+                if (slidePressed && IsGrounded && slideTimer <= 0f && horizVel.magnitude > 4.2f)
                 {
-                    StopBroomGlide();
+                    slideTimer = 0.65f;
+                    Vector3 sdir = wishDir.sqrMagnitude > 0.05f ? wishDir : transform.forward;
+                    horizVel = sdir * SlideSpeed;
+                    OnSlideTriggered?.Invoke();
                 }
-                else if (CurrentStamina > 6f)
+                else if (dashPressed && DashRemainingCooldown <= 0f && CurrentStamina >= DashStaminaCost && !IsBroomGliding)
                 {
-                    StartBroomGlide();
-                }
-                jumpBufferTimer = 0f;
-            }
-            else if (jumpBufferTimer > 0f)
-            {
-                if (IsWallRunning)
-                {
-                    // Explosive WuWa Wall-Jump diagonally away from wall!
-                    IsWallRunning = false;
-                    wallRunGraceTimer = 0.28f;
-                    vertVel = Mathf.Sqrt(2f * Gravity * JumpHeight * 1.15f);
-                    horizVel = (wallNormal * 7.5f + transform.forward * 9.5f);
-                    WallRunSide = 0;
-                    jumpBufferTimer = 0f;
-                    OnJumped?.Invoke();
-                }
-                else if (coyoteTimer > 0f)
-                {
-                    vertVel = Mathf.Sqrt(2f * Gravity * JumpHeight);
-                    coyoteTimer = 0f;
-                    jumpBufferTimer = 0f;
+                    DashRemainingCooldown = 0.65f;
+                    dashTimer = 0.22f;
+                    CurrentStamina = Mathf.Max(0f, CurrentStamina - DashStaminaCost);
+                    Vector3 ddir = wishDir.sqrMagnitude > 0.05f ? wishDir : transform.forward;
+                    horizVel = ddir * DashSpeed;
                     slideTimer = 0f;
-                    IsGrounded = false;
-                    OnJumped?.Invoke();
+                    OnDashTriggered?.Invoke();
                 }
             }
 
-            // WuWa Wall-Run Detection (auto-attach along Gothic walls & Viaduct arches when airborne!)
-            if (!IsGrounded && !IsBroomGliding && wallRunGraceTimer <= 0f && horizVel.magnitude > 5.0f && vertVel > -8.5f && moveIn.y > 0.2f)
+            // Jump, Wall-Jump, and Mid-Air Magic Broom Gliding [Space]
+            if (!IsBroomFlying)
+            {
+                if (jumpPressed && !IsGrounded && coyoteTimer <= 0f && !IsWallRunning && jumpSuppressGroundTimer <= 0f)
+                {
+                    if (IsBroomGliding)
+                    {
+                        StopBroomGlide();
+                    }
+                    else if (CurrentStamina > 5f)
+                    {
+                        StartBroomGlide();
+                    }
+                    jumpBufferTimer = 0f;
+                }
+                else if (jumpBufferTimer > 0f)
+                {
+                    if (IsWallRunning)
+                    {
+                        IsWallRunning = false;
+                        wallRunGraceTimer = 0.30f;
+                        jumpSuppressGroundTimer = 0.15f;
+                        vertVel = Mathf.Sqrt(2f * Gravity * JumpHeight * 1.1f);
+                        horizVel = wallNormal * 6.5f + transform.forward * 8.5f;
+                        WallRunSide = 0;
+                        jumpBufferTimer = 0f;
+                        OnJumped?.Invoke();
+                    }
+                    else if (coyoteTimer > 0f)
+                    {
+                        vertVel = Mathf.Sqrt(2f * Gravity * JumpHeight);
+                        coyoteTimer = 0f;
+                        jumpBufferTimer = 0f;
+                        jumpSuppressGroundTimer = 0.15f;
+                        slideTimer = 0f;
+                        IsGrounded = false;
+                        OnJumped?.Invoke();
+                    }
+                }
+            }
+
+            // Refined WuWa Wall-Run (ONLY on tall solid vertical walls, never street curbs/props!)
+            if (!IsGrounded && !IsOnBroom && wallRunGraceTimer <= 0f && horizVel.magnitude > 5.2f && vertVel > -7.0f && moveIn.y > 0.3f)
             {
                 DetectWallRun();
             }
-            else if (IsWallRunning && (IsGrounded || moveIn.y <= 0.1f || horizVel.magnitude < 3.5f))
+            else if (IsWallRunning && (IsGrounded || IsOnBroom || moveIn.y <= 0.15f || horizVel.magnitude < 3.5f))
             {
                 IsWallRunning = false;
                 WallRunSide = 0;
             }
 
-            // Horizontal movement update
-            if (dashTimer > 0f)
+            // =========================================================================
+            // HORIZONTAL & VERTICAL VELOCITY INTEGRATION
+            // =========================================================================
+            if (IsBroomFlying)
             {
-                dashTimer -= dt;
-                horizVel = Vector3.MoveTowards(horizVel, horizVel.normalized * SprintSpeed, 14f * dt);
-            }
-            else if (slideTimer > 0f)
-            {
-                slideTimer -= dt;
-                horizVel = Vector3.MoveTowards(horizVel, horizVel.normalized * RunSpeed, 9.5f * dt);
-            }
-            else if (IsWallRunning)
-            {
-                Vector3 wallFwd = Vector3.Cross(wallNormal, Vector3.up);
-                if (Vector3.Dot(wallFwd, transform.forward) < 0f) wallFwd = -wallFwd;
-                horizVel = Vector3.Lerp(horizVel, wallFwd * WallRunSpeed, 10f * dt);
-            }
-            else
-            {
-                bool sprinting = sprintHeld && moveIn.sqrMagnitude > 0.05f && CurrentStamina > 2f && !walkHeld;
-                float targetSpd = IsBroomGliding ? GlideSpeed : (walkHeld ? WalkSpeed : (sprinting ? SprintSpeed : RunSpeed));
+                // Controllable Kiki-style Magic Broom Flight!
+                bool boosting = sprintHeld && moveIn.sqrMagnitude > 0.05f && CurrentStamina > 2f;
+                float targetSpd = boosting ? BroomBoostSpeed : BroomFlySpeed;
                 Vector3 targetHoriz = wishDir * targetSpd;
-                float accel = IsGrounded ? (wishDir.sqrMagnitude > 0.01f ? 32f : 26f) : (IsBroomGliding ? 10f : 14f * AirControl);
-                horizVel = Vector3.MoveTowards(horizVel, targetHoriz, accel * dt);
-            }
+                horizVel = Vector3.MoveTowards(horizVel, targetHoriz, (wishDir.sqrMagnitude > 0.01f ? 22f : 16f) * dt);
 
-            // Vertical movement & Genshin Anemo Wind Updraft boost!
-            if (IsWallRunning)
-            {
-                vertVel = Mathf.MoveTowards(vertVel, -0.5f, Gravity * 0.45f * dt);
-            }
-            else if (IsBroomGliding)
-            {
-                if (windUpdraftBonus > 0.1f)
+                float targetVert = 0f;
+                if (jumpHeld && transform.position.y < MaxFlightAltitude)
+                    targetVert = BroomVerticalSpeed;
+                else if (descendHeld)
+                    targetVert = -BroomVerticalSpeed;
+                else if (windUpdraftBonus > 0.1f && transform.position.y < MaxFlightAltitude)
+                    targetVert = Mathf.Min(windUpdraftBonus * 0.75f, BroomVerticalSpeed);
+
+                vertVel = Mathf.Lerp(vertVel, targetVert, 1f - Mathf.Exp(-8.5f * dt));
+
+                // Softly dismount if player intentionally descends right onto the ground!
+                if (descendHeld && cc.isGrounded)
                 {
-                    vertVel = Mathf.Lerp(vertVel, windUpdraftBonus, 6.5f * dt);
+                    StopAllBroomModes();
                 }
+
+                if (boosting)
+                    CurrentStamina = Mathf.Max(0f, CurrentStamina - BroomBoostStaminaCost * dt);
                 else
-                {
-                    vertVel = Mathf.MoveTowards(vertVel, -GlideFallSpeed, Gravity * 0.55f * dt);
-                }
-                CurrentStamina -= GlideStaminaCost * dt;
-                if (CurrentStamina <= 0f)
-                {
-                    CurrentStamina = 0f;
-                    StopBroomGlide();
-                }
+                    CurrentStamina = Mathf.Min(MaxStamina, CurrentStamina + StaminaRegenRate * 0.45f * dt);
             }
             else
             {
-                if (windUpdraftBonus > 0.1f)
-                    vertVel = Mathf.Lerp(vertVel, windUpdraftBonus * 0.65f, 4.5f * dt);
+                // Ground, Jump, Slide, Wall-Run, or Mid-Air Broom Glide
+                if (dashTimer > 0f)
+                {
+                    dashTimer -= dt;
+                    horizVel = Vector3.MoveTowards(horizVel, horizVel.normalized * SprintSpeed, 14f * dt);
+                }
+                else if (slideTimer > 0f)
+                {
+                    slideTimer -= dt;
+                    horizVel = Vector3.MoveTowards(horizVel, horizVel.normalized * RunSpeed, 10f * dt);
+                }
+                else if (IsWallRunning)
+                {
+                    Vector3 wallFwd = Vector3.Cross(wallNormal, Vector3.up);
+                    if (Vector3.Dot(wallFwd, transform.forward) < 0f) wallFwd = -wallFwd;
+                    horizVel = Vector3.Lerp(horizVel, wallFwd * WallRunSpeed, 10f * dt);
+                }
                 else
-                    vertVel -= Gravity * dt;
+                {
+                    bool sprinting = sprintHeld && moveIn.sqrMagnitude > 0.05f && CurrentStamina > 2f && !walkHeld;
+                    float targetSpd = IsBroomGliding ? GlideSpeed : (walkHeld ? WalkSpeed : (sprinting ? SprintSpeed : RunSpeed));
+                    Vector3 targetHoriz = wishDir * targetSpd;
+                    float accel = IsGrounded ? (wishDir.sqrMagnitude > 0.01f ? 30f : 28f) : (IsBroomGliding ? 11f : 14f * AirControl);
+                    horizVel = Vector3.MoveTowards(horizVel, targetHoriz, accel * dt);
+                }
+
+                // Vertical velocity
+                if (IsWallRunning)
+                {
+                    vertVel = Mathf.MoveTowards(vertVel, -0.45f, Gravity * 0.45f * dt);
+                }
+                else if (IsBroomGliding)
+                {
+                    if (windUpdraftBonus > 0.1f && transform.position.y < MaxFlightAltitude)
+                        vertVel = Mathf.Lerp(vertVel, Mathf.Min(windUpdraftBonus, 6.5f), 5.5f * dt);
+                    else
+                        vertVel = Mathf.MoveTowards(vertVel, -GlideFallSpeed, Gravity * 0.50f * dt);
+
+                    CurrentStamina -= GlideStaminaCost * dt;
+                    if (CurrentStamina <= 0f)
+                    {
+                        CurrentStamina = 0f;
+                        StopBroomGlide();
+                    }
+                }
+                else
+                {
+                    if (windUpdraftBonus > 0.1f && transform.position.y < MaxFlightAltitude)
+                        vertVel = Mathf.Lerp(vertVel, Mathf.Min(windUpdraftBonus * 0.60f, 5.0f), 4.0f * dt);
+                    else
+                        vertVel = Mathf.Max(-MaxFallSpeed, vertVel - Gravity * dt);
+                }
+
+                // Stamina management
+                bool usingSprintStamina = IsGrounded && sprintHeld && horizVel.magnitude > RunSpeed + 0.8f && !IsDashing;
+                if (usingSprintStamina)
+                    CurrentStamina = Mathf.Max(0f, CurrentStamina - SprintStaminaCost * dt);
+                else if (IsGrounded && !IsBroomGliding && !IsDashing)
+                    CurrentStamina = Mathf.Min(MaxStamina, CurrentStamina + StaminaRegenRate * dt);
             }
             windUpdraftBonus = 0f;
 
-            // Stamina consumption / regeneration
-            bool usingSprintStamina = IsGrounded && sprintHeld && horizVel.magnitude > RunSpeed + 0.8f && !IsDashing;
-            if (usingSprintStamina)
-                CurrentStamina = Mathf.Max(0f, CurrentStamina - SprintStaminaCost * dt);
-            else if (IsGrounded && !IsBroomGliding && !IsDashing)
-                CurrentStamina = Mathf.Min(MaxStamina, CurrentStamina + StaminaRegenRate * dt);
-
-            // Collider height adjustment during Slide
-            float targetH = IsSliding ? 0.95f : defaultHeight;
-            float targetCY = IsSliding ? 0.475f : defaultCenterY;
+            // Smooth collider height transition for Slide
+            float targetH = IsSliding ? 0.96f : defaultHeight;
+            float targetCY = IsSliding ? 0.48f : defaultCenterY;
             cc.height = Mathf.Lerp(cc.height, targetH, 16f * dt);
             cc.center = new Vector3(0f, Mathf.Lerp(cc.center.y, targetCY, 16f * dt), 0f);
 
-            // Apply motion
-            Velocity = new Vector3(horizVel.x, vertVel, horizVel.z);
-            cc.Move(Velocity * dt);
+            // Project ground velocity cleanly onto slopes/stairs for zero staircase stutter!
+            Vector3 moveVec = new Vector3(horizVel.x, vertVel, horizVel.z);
+            if (IsGrounded && vertVel <= 0f && horizVel.sqrMagnitude > 0.001f)
+            {
+                Vector3 sloped = Vector3.ProjectOnPlane(horizVel, groundNormal);
+                if (sloped.y <= 0.45f * horizVel.magnitude)
+                    moveVec = new Vector3(sloped.x, sloped.y - 2.2f, sloped.z);
+            }
 
-            // Smooth anime facing rotation toward horizontal travel direction
+            Vector3 prevPos = transform.position;
+            CollisionFlags flags = cc.Move(moveVec * dt);
+
+            // Accurate collision reaction: never stick to ceilings or push into walls!
+            if ((flags & CollisionFlags.Above) != 0 && vertVel > 0f)
+            {
+                vertVel = 0f;
+            }
+            if ((flags & CollisionFlags.Sides) != 0 && horizVel.sqrMagnitude > 0.05f)
+            {
+                Vector3 actualDelta = (transform.position - prevPos) / Mathf.Max(dt, 0.0001f);
+                Vector3 actualHoriz = new Vector3(actualDelta.x, 0f, actualDelta.z);
+                if (actualHoriz.magnitude < horizVel.magnitude * 0.55f)
+                    horizVel = Vector3.Lerp(horizVel, actualHoriz, 0.65f);
+            }
+
+            Velocity = new Vector3(horizVel.x, vertVel, horizVel.z);
+
+            // Smooth anime facing rotation toward movement direction
             if (horizVel.sqrMagnitude > 0.12f)
             {
                 Quaternion targetRot = Quaternion.LookRotation(new Vector3(horizVel.x, 0f, horizVel.z).normalized, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, TurnSmoothSpeed * dt);
             }
 
-            // Track turn rate for subtle broom banking
+            // Track yaw turn rate for subtle broom banking & hair sway
             float curYaw = transform.eulerAngles.y;
             float dyaw = Mathf.DeltaAngle(prevYaw, curYaw);
             TurnInputRate = Mathf.Lerp(TurnInputRate, Mathf.Clamp(dyaw / Mathf.Max(dt, 0.001f) / 180f, -1f, 1f), 10f * dt);
             prevYaw = curYaw;
 
             // Footstep cadence events on ground or wall-run
-            if ((IsGrounded || IsWallRunning) && !IsSliding && horizVel.magnitude > 1.8f)
+            if ((IsGrounded || IsWallRunning) && !IsSliding && !IsOnBroom && horizVel.magnitude > 1.5f)
             {
                 stepDistanceAccum += horizVel.magnitude * dt;
-                float stride = horizVel.magnitude > RunSpeed + 1f ? 2.55f : 2.05f;
+                float stride = horizVel.magnitude > RunSpeed + 1f ? 2.45f : 1.95f;
                 if (stepDistanceAccum >= stride)
                 {
                     stepDistanceAccum = 0f;
@@ -358,27 +471,49 @@ namespace WitchCourier
             }
             else
             {
-                stepDistanceAccum = 1.2f;
+                stepDistanceAccum = 1.1f;
             }
 
-            // Update high-level state enum
             UpdateState(walkHeld, sprintHeld);
 
             // Safe respawn if ever falling off world bounds
             if (transform.position.y < -14f)
             {
-                TeleportTo(SafeRespawnPoint + Vector3.up * 0.5f, 0f);
+                TeleportTo(SafeRespawnPoint + Vector3.up * 0.4f, 0f);
             }
 
             wasGrounded = IsGrounded;
         }
 
+        public void StartBroomFlight()
+        {
+            bool wasOnBroom = IsOnBroom;
+            IsBroomFlying = true;
+            IsBroomGliding = false;
+            IsWallRunning = false;
+            slideTimer = 0f;
+            dashTimer = 0f;
+            // Gentle, controlled 0.65m hover lift off ground (NEVER sky-rockets!)
+            if (IsGrounded)
+            {
+                vertVel = 2.8f;
+                jumpSuppressGroundTimer = 0.22f;
+                IsGrounded = false;
+            }
+            else
+            {
+                vertVel = Mathf.Clamp(vertVel, -1.5f, 3.0f);
+            }
+            if (!wasOnBroom) OnBroomGlideStarted?.Invoke();
+        }
+
         private void StartBroomGlide()
         {
             IsBroomGliding = true;
-            if (vertVel < -2f) vertVel = -1.2f;
-            if (horizVel.magnitude < 7.5f)
-                horizVel = transform.forward * 9.5f;
+            IsBroomFlying = false;
+            vertVel = Mathf.Clamp(vertVel, -1.2f, 2.5f);
+            if (horizVel.magnitude < 7.0f)
+                horizVel = transform.forward * 8.5f;
             OnBroomGlideStarted?.Invoke();
         }
 
@@ -389,21 +524,33 @@ namespace WitchCourier
             OnBroomGlideEnded?.Invoke();
         }
 
+        public void StopAllBroomModes()
+        {
+            bool wasOn = IsOnBroom;
+            IsBroomGliding = false;
+            IsBroomFlying = false;
+            if (wasOn) OnBroomGlideEnded?.Invoke();
+        }
+
         private void DetectWallRun()
         {
-            Vector3 origin = transform.position + Vector3.up * 0.95f;
-            int mask = ~LayerMask.GetMask("Ignore Raycast");
-            bool hitRight = Physics.Raycast(origin, transform.right, out RaycastHit rHit, 0.85f, mask, QueryTriggerInteraction.Ignore);
-            bool hitLeft = Physics.Raycast(origin, -transform.right, out RaycastHit lHit, 0.85f, mask, QueryTriggerInteraction.Ignore);
+            // Require BOTH chest-level and head-level rays to hit a steep vertical wall -> never triggers on curbs/benches!
+            Vector3 lowOrigin = transform.position + Vector3.up * 1.0f;
+            Vector3 highOrigin = transform.position + Vector3.up * 2.0f;
 
-            if (hitRight && Mathf.Abs(rHit.normal.y) < 0.25f)
+            bool hitR1 = Physics.Raycast(lowOrigin, transform.right, out RaycastHit rHit, 0.78f, solidWorldMask, QueryTriggerInteraction.Ignore);
+            bool hitR2 = hitR1 && Physics.Raycast(highOrigin, transform.right, 0.90f, solidWorldMask, QueryTriggerInteraction.Ignore);
+            bool hitL1 = Physics.Raycast(lowOrigin, -transform.right, out RaycastHit lHit, 0.78f, solidWorldMask, QueryTriggerInteraction.Ignore);
+            bool hitL2 = hitL1 && Physics.Raycast(highOrigin, -transform.right, 0.90f, solidWorldMask, QueryTriggerInteraction.Ignore);
+
+            if (hitR2 && Mathf.Abs(rHit.normal.y) < 0.20f)
             {
                 if (!IsWallRunning) OnWallRunStarted?.Invoke();
                 IsWallRunning = true;
                 WallRunSide = 1;
                 wallNormal = rHit.normal;
             }
-            else if (hitLeft && Mathf.Abs(lHit.normal.y) < 0.25f)
+            else if (hitL2 && Mathf.Abs(lHit.normal.y) < 0.20f)
             {
                 if (!IsWallRunning) OnWallRunStarted?.Invoke();
                 IsWallRunning = true;
@@ -419,19 +566,21 @@ namespace WitchCourier
 
         private void UpdateState(bool walkHeld, bool sprintHeld)
         {
-            if (IsBroomGliding) State = WitchMoveState.BroomGlide;
+            if (IsBroomFlying) State = WitchMoveState.BroomFly;
+            else if (IsBroomGliding) State = WitchMoveState.BroomGlide;
             else if (IsWallRunning) State = WitchMoveState.WallRun;
             else if (IsSliding) State = WitchMoveState.Slide;
             else if (IsDashing) State = WitchMoveState.Dash;
             else if (!IsGrounded) State = vertVel > 0.5f ? WitchMoveState.Jump : WitchMoveState.Fall;
-            else if (horizVel.magnitude < 0.35f) State = WitchMoveState.Idle;
+            else if (horizVel.magnitude < 0.30f) State = WitchMoveState.Idle;
             else if (walkHeld) State = WitchMoveState.Walk;
             else if (sprintHeld && horizVel.magnitude > RunSpeed + 0.8f) State = WitchMoveState.Sprint;
             else State = WitchMoveState.Run;
         }
 
         private void ReadInputs(out Vector2 move, out bool walkHeld, out bool sprintHeld,
-            out bool jumpPressed, out bool dashPressed, out bool slidePressed, out bool galePressed)
+            out bool jumpPressed, out bool jumpHeld, out bool descendHeld,
+            out bool dashPressed, out bool slidePressed, out bool galePressed, out bool broomTogglePressed)
         {
             if (UseTestOverride)
             {
@@ -439,9 +588,12 @@ namespace WitchCourier
                 walkHeld = false;
                 sprintHeld = TestSprint;
                 jumpPressed = TestJumpQueued; TestJumpQueued = false;
+                jumpHeld = TestJumpHeld;
+                descendHeld = false;
                 dashPressed = TestDashQueued; TestDashQueued = false;
                 slidePressed = TestSlideQueued; TestSlideQueued = false;
                 galePressed = TestGaleQueued; TestGaleQueued = false;
+                broomTogglePressed = TestBroomToggleQueued; TestBroomToggleQueued = false;
                 return;
             }
 
@@ -449,9 +601,12 @@ namespace WitchCourier
             walkHeld = false;
             sprintHeld = false;
             jumpPressed = false;
+            jumpHeld = false;
+            descendHeld = false;
             dashPressed = false;
             slidePressed = false;
             galePressed = false;
+            broomTogglePressed = false;
 
             var kb = Keyboard.current;
             var mouse = Mouse.current;
@@ -465,9 +620,12 @@ namespace WitchCourier
                 walkHeld = kb.leftCtrlKey.isPressed;
                 sprintHeld = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
                 jumpPressed = kb.spaceKey.wasPressedThisFrame;
+                jumpHeld = kb.spaceKey.isPressed;
+                descendHeld = kb.leftCtrlKey.isPressed || kb.cKey.isPressed;
                 dashPressed = kb.leftShiftKey.wasPressedThisFrame || kb.rightShiftKey.wasPressedThisFrame;
                 slidePressed = kb.cKey.wasPressedThisFrame;
                 galePressed = kb.qKey.wasPressedThisFrame;
+                broomTogglePressed = kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame;
             }
             if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
             {
@@ -479,10 +637,13 @@ namespace WitchCourier
                 Vector2 ls = pad.leftStick.ReadValue();
                 if (ls.sqrMagnitude > move.sqrMagnitude) move = ls;
                 jumpPressed |= pad.buttonSouth.wasPressedThisFrame;
+                jumpHeld |= pad.buttonSouth.isPressed;
+                descendHeld |= pad.leftTrigger.isPressed;
                 dashPressed |= pad.rightTrigger.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame;
                 sprintHeld |= pad.rightTrigger.isPressed || pad.buttonEast.isPressed;
                 slidePressed |= pad.leftStickButton.wasPressedThisFrame;
                 galePressed |= pad.buttonNorth.wasPressedThisFrame;
+                broomTogglePressed |= pad.buttonWest.wasPressedThisFrame;
             }
             move = Vector2.ClampMagnitude(move, 1f);
         }

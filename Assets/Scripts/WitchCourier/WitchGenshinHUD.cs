@@ -106,11 +106,11 @@ namespace WitchCourier
 
             // Controls hint bar right below stamina
             CreateText(canvasObj.transform, "ControlsHint",
-                "[WASD] 이동   [Space] 점프 / 공중 빗자루 활강   [Shift / 우클릭] 마법 대시·질주   [C] 슬라이드   [Q] 상승 기류   [M] BGM 변경   [Tab] 커서",
-                15, FontStyle.Normal, new Color(0.92f, 0.89f, 0.82f, 0.88f),
-                TextAnchor.MiddleCenter, new Vector2(0, 14), new Vector2(1280, 24), new Vector2(0.5f, 0f));
+                "[WASD] 이동   [F] 빗자루 탑승/자유비행 (Space 상승·Ctrl 하강)   [Space] 점프/활강   [Shift/우클릭] 대시   [Q] 상승기류   [C] 슬라이드   [M] BGM   [Tab] 커서",
+                14, FontStyle.Normal, new Color(0.92f, 0.89f, 0.82f, 0.88f),
+                TextAnchor.MiddleCenter, new Vector2(0, 14), new Vector2(1420, 24), new Vector2(0.5f, 0f));
 
-            // 5. BOTTOM-RIGHT: Wuthering Waves / Genshin Skill Badges ([Space] Broom Glide, [Shift] Dash, [Q] Arcane Gale)
+            // 5. BOTTOM-RIGHT: Wuthering Waves / Genshin Skill Badges ([F] Broom Fly, [Shift] Dash, [Q] Arcane Gale)
             var skillRow = CreateRect(canvasObj.transform, "SkillBadges", new Vector2(1, 0), new Vector2(1, 0),
                 new Vector2(-42, 62), new Vector2(340, 108));
             skillRow.pivot = new Vector2(1f, 0f);
@@ -119,8 +119,8 @@ namespace WitchCourier
             var galeBox = CreateSkillBadge(skillRow, "GaleSkill", new Vector2(-230, 0), "Q", "상승기류", ColBurgundy, out galeCooldownMask, out galeCdText);
             // Skill 2: [Shift] Arcane Dash
             var dashBox = CreateSkillBadge(skillRow, "DashSkill", new Vector2(-115, 0), "SHIFT", "마법대시", ColCharcoal, out dashCooldownMask, out _);
-            // Skill 3: [Space] Magic Broom Glide
-            var glideBox = CreateSkillBadge(skillRow, "GlideSkill", new Vector2(0, 0), "SPACE", "빗자루활강", ColCharcoal, out _, out glideActiveBadge);
+            // Skill 3: [F] Magic Broom Flight / Glide
+            var glideBox = CreateSkillBadge(skillRow, "GlideSkill", new Vector2(0, 0), "F / SPACE", "빗자루비행", ColCharcoal, out _, out glideActiveBadge);
         }
 
         private RectTransform CreateSkillBadge(Transform parent, string name, Vector2 pos, string keyCap, string label,
@@ -154,6 +154,7 @@ namespace WitchCourier
             {
                 string st = Player.State switch
                 {
+                    WitchMoveState.BroomFly => "✦ MAGIC BROOM FLIGHT",
                     WitchMoveState.BroomGlide => "✦ BROOM GLIDING",
                     WitchMoveState.WallRun => "✦ WALL RUN",
                     WitchMoveState.Dash => "✦ ARCANE DASH",
@@ -164,7 +165,7 @@ namespace WitchCourier
                     _ => "ACROPOLIS COURIER"
                 };
                 stateBadgeText.text = st;
-                stateBadgeText.color = Player.IsBroomGliding || Player.IsWallRunning ? ColArcane : ColGold;
+                stateBadgeText.color = Player.IsOnBroom || Player.IsWallRunning ? ColArcane : ColGold;
             }
 
             if (bgmText != null && AudioDirector != null)
@@ -175,7 +176,7 @@ namespace WitchCourier
             {
                 float ratio = Mathf.Clamp01(Player.CurrentStamina / Mathf.Max(1f, Player.MaxStamina));
                 staminaFill.rectTransform.sizeDelta = new Vector2(396f * ratio, 14f);
-                staminaFill.color = ratio < 0.25f ? new Color(1f, 0.42f, 0.32f) : (Player.IsBroomGliding ? ColArcane : ColGold);
+                staminaFill.color = ratio < 0.25f ? new Color(1f, 0.42f, 0.32f) : (Player.IsOnBroom ? ColArcane : ColGold);
             }
 
             // Skill Cooldowns
@@ -194,8 +195,8 @@ namespace WitchCourier
             }
             if (glideActiveBadge != null)
             {
-                glideActiveBadge.text = Player.IsBroomGliding ? "FLYING" : (Player.IsGrounded ? "JUMP" : "GLIDE!");
-                glideActiveBadge.color = Player.IsBroomGliding ? ColArcane : ColGold;
+                glideActiveBadge.text = Player.IsBroomFlying ? "FLYING" : (Player.IsBroomGliding ? "GLIDE" : "MOUNT");
+                glideActiveBadge.color = Player.IsOnBroom ? ColArcane : ColGold;
             }
 
             // Quest Tracker & Distance

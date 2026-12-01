@@ -29,21 +29,25 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AmbientFill: 0.52
-    - _EmissionStrength: 4.2
-    - _OutlineWidth: 0.0012
+    - _AlphaClip: 0
+    - _AmbientFill: 0.72
+    - _Cull: 2
+    - _Cutoff: 0.45
+    - _EmissionStrength: 3.6
+    - _FaceMode: 0
+    - _OutlineWidth: 0
     - _RimPower: 3.2
-    - _RimStrength: 0.8
+    - _RimStrength: 0.9
     - _ShadowSoftness: 0.09
     - _ShadowThreshold: 0.08
     - _SpecPower: 38
-    - _SpecStrength: 0.5
+    - _SpecStrength: 0.6
     m_Colors:
-    - _BaseColor: {r: 1, g: 0.9411765, b: 0.7529412, a: 1}
-    - _EmissionColor: {r: 1, g: 0.72156864, b: 0.36078432, a: 1}
-    - _OutlineColor: {r: 0.11764706, g: 0.078431375, b: 0.101960786, a: 1}
-    - _RimColor: {r: 1, g: 0.8784314, b: 0.65882355, a: 1}
-    - _ShadeColor: {r: 0.78431374, g: 0.59607846, b: 0.3137255, a: 1}
+    - _BaseColor: {r: 0.78431374, g: 0.98039216, b: 1, a: 1}
+    - _EmissionColor: {r: 0.44705883, g: 0.93333334, b: 1, a: 1}
+    - _OutlineColor: {r: 0.20784314, g: 0.10980392, b: 0.15686275, a: 1}
+    - _RimColor: {r: 1, g: 0.89411765, b: 0.7294118, a: 1}
+    - _ShadeColor: {r: 0.3764706, g: 0.7529412, b: 0.8784314, a: 1}
     - _SpecColor: {r: 1, g: 0.95, b: 0.85, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -4,20 +4,24 @@ Shader "WitchCourier/GenshinCelOutline_URP"
     {
         [MainTexture] _BaseMap("Base Texture", 2D) = "white" {}
         [MainColor] _BaseColor("Base Color", Color) = (1,1,1,1)
-        _ShadeColor("Cel Shadow Tint", Color) = (0.58,0.52,0.68,1)
-        _ShadowThreshold("Cel Shadow Step", Range(-0.5,0.6)) = 0.08
-        _ShadowSoftness("Cel Ramp Softness", Range(0.01,0.45)) = 0.09
-        _AmbientFill("Anime Ambient Fill", Range(0.1,1.2)) = 0.52
-        _SpecColor("Stylized Specular Color", Color) = (1,0.95,0.85,1)
-        _SpecStrength("Specular Strength", Range(0,2)) = 0.35
-        _SpecPower("Specular Tightness", Range(8,128)) = 38
-        _RimColor("Anime Rim Light Color", Color) = (1.0,0.84,0.58,1)
-        _RimStrength("Rim Strength", Range(0,2.5)) = 0.72
-        _RimPower("Rim Tightness", Range(1,8)) = 3.2
+        _ShadeColor("Cel Shadow Tint", Color) = (0.78,0.68,0.78,1)
+        _ShadowThreshold("Cel Shadow Step", Range(-0.5,0.6)) = 0.04
+        _ShadowSoftness("Cel Ramp Softness", Range(0.01,0.55)) = 0.14
+        _AmbientFill("Anime Ambient Fill", Range(0.1,1.4)) = 0.72
+        _FaceMode("Soft Anime Face Mode (0-1)", Range(0,1)) = 0.0
+        _AlphaClip("Enable Alpha Cutout (0-1)", Range(0,1)) = 0.0
+        _Cutoff("Alpha Cutoff", Range(0,1)) = 0.45
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull Mode", Float) = 2
+        _SpecColor("Stylized Specular Color", Color) = (1,0.96,0.90,1)
+        _SpecStrength("Specular Strength", Range(0,2)) = 0.28
+        _SpecPower("Specular Tightness", Range(8,128)) = 42
+        _RimColor("Anime Rim Light Color", Color) = (1.0,0.88,0.72,1)
+        _RimStrength("Rim Strength", Range(0,2.5)) = 0.55
+        _RimPower("Rim Tightness", Range(1,8)) = 3.6
         [HDR] _EmissionColor("HDR Emission Color", Color) = (0,0,0,1)
         _EmissionStrength("Emission Strength", Range(0,8)) = 0
-        _OutlineColor("Ink Outline Color", Color) = (0.12,0.08,0.11,1)
-        _OutlineWidth("Outline Thickness", Range(0,0.01)) = 0.0022
+        _OutlineColor("Ink Outline Color", Color) = (0.28,0.16,0.20,1)
+        _OutlineWidth("Outline Thickness", Range(0,0.01)) = 0.0014
     }
 
     SubShader
@@ -28,7 +32,7 @@ Shader "WitchCourier/GenshinCelOutline_URP"
         {
             Name "GenshinCelForward"
             Tags { "LightMode"="UniversalForward" }
-            Cull Back
+            Cull [_Cull]
             ZWrite On
 
             HLSLPROGRAM
@@ -57,6 +61,9 @@ Shader "WitchCourier/GenshinCelOutline_URP"
                 half _ShadowThreshold;
                 half _ShadowSoftness;
                 half _AmbientFill;
+                half _FaceMode;
+                half _AlphaClip;
+                half _Cutoff;
                 half _SpecStrength;
                 half _SpecPower;
                 half _RimStrength;
@@ -97,12 +104,16 @@ Shader "WitchCourier/GenshinCelOutline_URP"
                 return OUT;
             }
 
-            half4 frag(Varyings IN) : SV_Target
+            half4 frag(Varyings IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv);
+                half alpha = tex.a * _BaseColor.a;
+                if (_AlphaClip > 0.5h)
+                    clip(alpha - _Cutoff);
+
                 half3 albedo = tex.rgb * _BaseColor.rgb;
-                half3 N = normalize(IN.normalWS);
+                half3 N = normalize(IN.normalWS) * (isFrontFace ? 1.0h : -1.0h);
                 half3 V = GetWorldSpaceNormalizeViewDir(IN.positionWS);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
@@ -111,38 +122,43 @@ Shader "WitchCourier/GenshinCelOutline_URP"
                 #endif
                 Light mainLight = GetMainLight(shadowCoord);
 
-                // Crisp 2-step Genshin/WuWa anime cel-shading ramp
+                // MToon / Genshin luminous anime shading:
+                // Body/hair/cloth uses clean 2-step cel ramp; Anime Face Mode prevents harsh shadow blobs across cheeks/nose!
                 half ndl = dot(N, mainLight.direction);
-                half cel = smoothstep(_ShadowThreshold - _ShadowSoftness, _ShadowThreshold + _ShadowSoftness, ndl);
-                cel *= lerp(0.35h, 1.0h, mainLight.shadowAttenuation);
+                half celBody = smoothstep(_ShadowThreshold - _ShadowSoftness, _ShadowThreshold + _ShadowSoftness, ndl);
+                celBody *= lerp(0.55h, 1.0h, mainLight.shadowAttenuation);
+                half celFace = lerp(0.76h, 1.0h, smoothstep(-0.45h, 0.35h, ndl));
+                half cel = lerp(celBody, celFace, _FaceMode);
 
-                half3 lightColor = lerp(_ShadeColor.rgb * _AmbientFill, mainLight.color * 1.15h + _AmbientFill * 0.32h, cel);
-                half3 col = albedo * lightColor;
+                // Preserve bright pastel anime colors even under evening dusk light (pure Genshin/MToon tone curve!)
+                half3 litTerm = lerp(half3(1.0h, 0.96h, 0.93h), mainLight.color * 0.92h + half3(0.28h, 0.26h, 0.30h), 0.55h);
+                half3 shadeTerm = _ShadeColor.rgb * lerp(_AmbientFill, 0.92h, _FaceMode);
+                half3 col = albedo * lerp(shadeTerm, litTerm, cel);
 
-                // Stylized stepped specular highlight (crisp anime hair/brass gleam)
+                // Stylized stepped specular gleam (reduced automatically on anime skin/face)
                 half3 H = normalize(V + mainLight.direction);
                 half specRaw = pow(saturate(dot(N, H)), _SpecPower) * cel;
-                half specStep = smoothstep(0.18h, 0.35h, specRaw);
-                col += _SpecColor.rgb * specStep * _SpecStrength;
+                half specStep = smoothstep(0.20h, 0.42h, specRaw);
+                col += _SpecColor.rgb * specStep * _SpecStrength * (1.0h - _FaceMode * 0.85h);
 
-                // Point/Spot streetlamp warm glow on the Witch as she runs through town!
+                // Warm town streetlamps subtly bathe the character in evening golden light!
                 #if defined(_ADDITIONAL_LIGHTS)
                     uint lightCount = GetAdditionalLightsCount();
                     for (uint i = 0u; i < lightCount; ++i)
                     {
                         Light extra = GetAdditionalLight(i, IN.positionWS);
                         half atten = extra.distanceAttenuation * extra.shadowAttenuation;
-                        half eCel = smoothstep(0.05h, 0.45h, saturate(dot(N, extra.direction)));
-                        col += albedo * extra.color * (0.25h + 0.75h * eCel) * atten * 0.55h;
+                        half eCel = smoothstep(-0.10h, 0.55h, saturate(dot(N, extra.direction)));
+                        col += albedo * extra.color * (0.30h + 0.70h * eCel) * atten * 0.32h;
                     }
                 #endif
 
-                // Crisp Genshin-style grazing Fresnel Rim Light (accentuated on lit side + subtle sky rim)
+                // Soft Genshin Fresnel Rim Light (makes anime silhouette pop cleanly against twilight buildings!)
                 half fresnel = pow(1.0h - saturate(dot(N, V)), _RimPower);
-                half rimStep = smoothstep(0.28h, 0.62h, fresnel);
-                col += _RimColor.rgb * rimStep * _RimStrength * (0.45h + 0.55h * cel);
+                half rimStep = smoothstep(0.32h, 0.68h, fresnel);
+                col += _RimColor.rgb * rimStep * _RimStrength * (0.50h + 0.50h * cel);
 
-                // HDR Emissive glow (goggles, broom lantern, arcane gems)
+                // HDR Emissive glow (lantern crystal, arcane accents)
                 col += _EmissionColor.rgb * _EmissionStrength;
 
                 col = MixFog(col, IN.fogFactor);
@@ -151,7 +167,7 @@ Shader "WitchCourier/GenshinCelOutline_URP"
             ENDHLSL
         }
 
-        // Inverted-Hull Anime Ink Outline Pass (Genshin / WuWa character pop!)
+        // Inverted-Hull Delicate Anime Ink Outline Pass (skipped cleanly when _OutlineWidth <= 0)
         Pass
         {
             Name "AnimeInkOutline"
@@ -168,6 +184,9 @@ Shader "WitchCourier/GenshinCelOutline_URP"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            TEXTURE2D(_BaseMap);
+            SAMPLER(sampler_BaseMap);
+
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 half4 _BaseColor;
@@ -179,6 +198,9 @@ Shader "WitchCourier/GenshinCelOutline_URP"
                 half _ShadowThreshold;
                 half _ShadowSoftness;
                 half _AmbientFill;
+                half _FaceMode;
+                half _AlphaClip;
+                half _Cutoff;
                 half _SpecStrength;
                 half _SpecPower;
                 half _RimStrength;
@@ -191,13 +213,15 @@ Shader "WitchCourier/GenshinCelOutline_URP"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                half fogFactor : TEXCOORD0;
+                float2 uv : TEXCOORD0;
+                half fogFactor : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -206,12 +230,18 @@ Shader "WitchCourier/GenshinCelOutline_URP"
                 Varyings OUT = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
+                if (_OutlineWidth <= 0.00001)
+                {
+                    OUT.positionCS = float4(0, 0, -2, 1);
+                    return OUT;
+                }
                 float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
                 float3 norWS = normalize(TransformObjectToWorldNormal(IN.normalOS));
                 float camDist = length(_WorldSpaceCameraPos - posWS);
-                float scaledWidth = _OutlineWidth * clamp(camDist * 0.25, 0.65, 2.2);
+                float scaledWidth = _OutlineWidth * clamp(camDist * 0.24, 0.55, 1.9);
                 posWS += norWS * scaledWidth;
                 OUT.positionCS = TransformWorldToHClip(posWS);
+                OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
                 OUT.fogFactor = ComputeFogFactor(OUT.positionCS.z);
                 return OUT;
             }
@@ -219,13 +249,108 @@ Shader "WitchCourier/GenshinCelOutline_URP"
             half4 fragOutline(Varyings IN) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
+                if (_OutlineWidth <= 0.00001) discard;
+                if (_AlphaClip > 0.5h)
+                {
+                    half a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv).a * _BaseColor.a;
+                    clip(a - _Cutoff);
+                }
                 half3 col = MixFog(_OutlineColor.rgb, IN.fogFactor);
                 return half4(col, 1.0h);
             }
             ENDHLSL
         }
 
-        UsePass "Universal Render Pipeline/Lit/SHADOWCASTER"
+        // Alpha-Clip Aware Shadow Caster Pass
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex vertShadow
+            #pragma fragment fragShadow
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+            TEXTURE2D(_BaseMap);
+            SAMPLER(sampler_BaseMap);
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _BaseMap_ST;
+                half4 _BaseColor;
+                half4 _ShadeColor;
+                half4 _SpecColor;
+                half4 _RimColor;
+                half4 _EmissionColor;
+                half4 _OutlineColor;
+                half _ShadowThreshold;
+                half _ShadowSoftness;
+                half _AmbientFill;
+                half _FaceMode;
+                half _AlphaClip;
+                half _Cutoff;
+                half _SpecStrength;
+                half _SpecPower;
+                half _RimStrength;
+                half _RimPower;
+                half _EmissionStrength;
+                float _OutlineWidth;
+            CBUFFER_END
+
+            float3 _LightDirection;
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings vertShadow(Attributes IN)
+            {
+                Varyings OUT = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
+                float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
+                float3 norWS = TransformObjectToWorldNormal(IN.normalOS);
+                OUT.positionCS = TransformWorldToHClip(ApplyShadowBias(posWS, norWS, _LightDirection));
+                #if UNITY_REVERSED_Z
+                    OUT.positionCS.z = min(OUT.positionCS.z, UNITY_NEAR_CLIP_VALUE);
+                #else
+                    OUT.positionCS.z = max(OUT.positionCS.z, UNITY_NEAR_CLIP_VALUE);
+                #endif
+                OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
+                return OUT;
+            }
+
+            half4 fragShadow(Varyings IN) : SV_Target
+            {
+                if (_AlphaClip > 0.5h)
+                {
+                    half a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv).a * _BaseColor.a;
+                    clip(a - _Cutoff);
+                }
+                return 0;
+            }
+            ENDHLSL
+        }
+
         UsePass "Universal Render Pipeline/Lit/DEPTHONLY"
     }
     Fallback "Hidden/Universal Render Pipeline/FallbackError"
