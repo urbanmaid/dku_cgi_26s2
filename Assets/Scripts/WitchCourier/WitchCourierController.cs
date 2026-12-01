@@ -25,13 +25,13 @@ namespace WitchCourier
         [Header("Core Speeds (Genshin / WuWa Feel)")]
         public float WalkSpeed = 3.2f;
         public float RunSpeed = 6.8f;
-        public float SprintSpeed = 10.6f;
-        public float DashSpeed = 16.0f;
-        public float GlideSpeed = 11.8f;
-        public float BroomFlySpeed = 13.5f;
-        public float BroomBoostSpeed = 18.0f;
-        public float BroomVerticalSpeed = 5.8f;
-        public float MaxFlightAltitude = 36.0f;
+        public float SprintSpeed = 11.2f;
+        public float DashSpeed = 19.2f;
+        public float GlideSpeed = 12.2f;
+        public float BroomFlySpeed = 14.8f;
+        public float BroomBoostSpeed = 20.5f;
+        public float BroomVerticalSpeed = 6.2f;
+        public float MaxFlightAltitude = 46.0f;
         public float SlideSpeed = 12.5f;
         public float WallRunSpeed = 10.2f;
 
@@ -254,11 +254,18 @@ namespace WitchCourier
                 }
                 else if (dashPressed && DashRemainingCooldown <= 0f && CurrentStamina >= DashStaminaCost && !IsBroomGliding)
                 {
-                    DashRemainingCooldown = 0.65f;
-                    dashTimer = 0.22f;
+                    DashRemainingCooldown = 0.62f;
+                    dashTimer = 0.28f;
                     CurrentStamina = Mathf.Max(0f, CurrentStamina - DashStaminaCost);
                     Vector3 ddir = wishDir.sqrMagnitude > 0.05f ? wishDir : transform.forward;
                     horizVel = ddir * DashSpeed;
+                    // Snappy Genshin/WuWa "슈욱!" forward leap-sprint impulse (never somersaults!)
+                    if (IsGrounded)
+                    {
+                        vertVel = 2.6f;
+                        jumpSuppressGroundTimer = 0.10f;
+                        IsGrounded = false;
+                    }
                     slideTimer = 0f;
                     OnDashTriggered?.Invoke();
                 }

@@ -97,6 +97,37 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1 &1782666466249575121
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8787526702991977235}
+  m_Layer: 0
+  m_Name: BroomLookTarget
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8787526702991977235
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1782666466249575121}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.58, z: 3.2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 32569516725274305}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1865867991875339750
 GameObject:
   m_ObjectHideFlags: 0
@@ -127,6 +158,9 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5069339568648813051}
+  - {fileID: 6467230559543710789}
+  - {fileID: 6160272370999512195}
+  - {fileID: 8787526702991977235}
   - {fileID: 2543145062747073750}
   m_Father: {fileID: 7149343514806358984}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -157,7 +191,7 @@ Transform:
   m_GameObject: {fileID: 3664716441991087689}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.92, z: 0}
+  m_LocalPosition: {x: 0, y: 0.92, z: -0.15}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -246,7 +280,7 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 0.45
+      scalar: 0.42
       minScalar: 5
       maxCurve:
         serializedVersion: 2
@@ -299,7 +333,7 @@ ParticleSystem:
     startSpeed:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 4.2
+      scalar: 5.2
       minScalar: 5
       maxCurve:
         serializedVersion: 2
@@ -353,7 +387,7 @@ ParticleSystem:
       serializedVersion: 2
       minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 0.42352942, g: 0.8784314, b: 1, a: 1}
+      maxColor: {r: 0.47058824, g: 0.9254902, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -417,7 +451,7 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 0.22
+      scalar: 0.26
       minScalar: 1
       maxCurve:
         serializedVersion: 2
@@ -881,7 +915,7 @@ ParticleSystem:
     sphericalDirectionAmount: 0
     randomPositionAmount: 0
     radius:
-      value: 0.32
+      value: 0.35
       mode: 0
       spread: 0
       speed:
@@ -1110,7 +1144,7 @@ ParticleSystem:
       countCurve:
         serializedVersion: 2
         minMaxState: 0
-        scalar: 28
+        scalar: 34
         minScalar: 30
         maxCurve:
           serializedVersion: 2
@@ -1496,7 +1530,7 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 0.42352942, g: 0.8784314, b: 1, a: 0}
+        key0: {r: 0.47058824, g: 0.9254902, b: 1, a: 0}
         key1: {r: 1, g: 1, b: 1, a: 1}
         key2: {r: 0, g: 0, b: 0, a: 0}
         key3: {r: 0, g: 0, b: 0, a: 0}
@@ -5024,6 +5058,37 @@ ParticleSystemRenderer:
   m_MeshWeighting1: 1
   m_MeshWeighting2: 1
   m_MeshWeighting3: 1
+--- !u!1 &4844842523096157724
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6160272370999512195}
+  m_Layer: 0
+  m_Name: BroomGripRear
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6160272370999512195
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4844842523096157724}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.0145358145, y: -0.223534, z: 0.5914979, w: 0.7745654}
+  m_LocalPosition: {x: 0.025, y: 0.005, z: 0.22}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 32569516725274305}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5378578750913755269
 GameObject:
   m_ObjectHideFlags: 0
@@ -5311,7 +5376,7 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 0.14
+      scalar: 0.16
       minScalar: 1
       maxCurve:
         serializedVersion: 2
@@ -14813,8 +14878,8 @@ CharacterController:
   serializedVersion: 3
   m_Height: 1.66
   m_Radius: 0.3
-  m_SlopeLimit: 50
-  m_StepOffset: 0.4
+  m_SlopeLimit: 52
+  m_StepOffset: 0.42
   m_SkinWidth: 0.02
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 0.83, z: 0}
@@ -14832,13 +14897,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: WitchCourier.Runtime::WitchCourier.WitchCourierController
   WalkSpeed: 3.2
   RunSpeed: 6.8
-  SprintSpeed: 10.6
-  DashSpeed: 16
-  GlideSpeed: 11.8
-  BroomFlySpeed: 13.5
-  BroomBoostSpeed: 18
-  BroomVerticalSpeed: 5.8
-  MaxFlightAltitude: 36
+  SprintSpeed: 11.2
+  DashSpeed: 19.2
+  GlideSpeed: 12.2
+  BroomFlySpeed: 14.8
+  BroomBoostSpeed: 20.5
+  BroomVerticalSpeed: 6.2
+  MaxFlightAltitude: 46
   SlideSpeed: 12.5
   WallRunSpeed: 10.2
   JumpHeight: 2.15
@@ -14872,10 +14937,42 @@ MonoBehaviour:
   Controller: {fileID: 2494314284523231976}
   ArmatureRoot: {fileID: 7741414070446697876}
   HumanoidAnimator: {fileID: 4435812263048411118}
+  BroomHandIK: {fileID: 4493911814503436288}
   MagicBroomTransform: {fileID: 32569516725274305}
   BroomSparkleVFX: {fileID: 2449996367930642402}
   DashBurstVFX: {fileID: 8358480605085155883}
   GaleBurstVFX: {fileID: 944750267786645051}
+--- !u!1 &7403484633694251016
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6467230559543710789}
+  m_Layer: 0
+  m_Name: BroomGripFront
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6467230559543710789
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7403484633694251016}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.0145358145, y: 0.223534, z: -0.5914979, w: 0.7745654}
+  m_LocalPosition: {x: -0.025, y: 0.005, z: 0.42}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 32569516725274305}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &4743222827129871888
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15681,13 +15778,37 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 2ec300e47a4555a4c926a699b2548152, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4493911814503436288}
   m_SourcePrefab: {fileID: 100100000, guid: 2ec300e47a4555a4c926a699b2548152, type: 3}
 --- !u!95 &4435812263048411118 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 2ec300e47a4555a4c926a699b2548152, type: 3}
   m_PrefabInstance: {fileID: 7846887286872656511}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &6927899313328617262 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 2ec300e47a4555a4c926a699b2548152, type: 3}
+  m_PrefabInstance: {fileID: 7846887286872656511}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &4493911814503436288
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6927899313328617262}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09e418afbe1e53e47875bb6af7927d02, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: WitchCourier.Runtime::WitchCourier.WitchBroomHandIK
+  BroomGripFront: {fileID: 6467230559543710789}
+  BroomGripRear: {fileID: 6160272370999512195}
+  LookTarget: {fileID: 8787526702991977235}
+  BroomIKWeight: 0
 --- !u!4 &7741414070446697876 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 2ec300e47a4555a4c926a699b2548152, type: 3}

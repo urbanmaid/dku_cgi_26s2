@@ -124,10 +124,13 @@ namespace WitchCourier
 
             if (cam != null)
             {
-                float targetFov = Target.IsOnBroom || Target.IsDashing
-                    ? GlideFov
-                    : Mathf.Lerp(BaseFov, SprintFov, Mathf.InverseLerp(5.5f, 10.6f, Target.HorizontalSpeed));
-                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, targetFov, 1f - Mathf.Exp(-6.5f * dt));
+                float targetFov = Target.IsDashing
+                    ? GlideFov + 3.5f
+                    : (Target.IsOnBroom
+                        ? GlideFov
+                        : Mathf.Lerp(BaseFov, SprintFov, Mathf.InverseLerp(5.5f, 11.2f, Target.HorizontalSpeed)));
+                float fovRate = Target.IsDashing ? 12.5f : 6.5f;
+                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, targetFov, 1f - Mathf.Exp(-fovRate * dt));
             }
             float targetRoll = Target.IsWallRunning ? Target.WallRunSide * WallRunRollDeg : 0f;
             currentRoll = Mathf.Lerp(currentRoll, targetRoll, 1f - Mathf.Exp(-8f * dt));

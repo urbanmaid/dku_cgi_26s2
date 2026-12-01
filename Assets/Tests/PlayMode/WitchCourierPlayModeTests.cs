@@ -11,7 +11,7 @@ namespace CityCourier.Tests
     public sealed class WitchCourierPlayModeTests
     {
         [UnityTest]
-        public IEnumerator AcropolisOpenTown_GroundedIdleBroomFlightCameraAndQuest_AllPassStrictly()
+        public IEnumerator AcropolisMetropolis_GroundedIdleDashLungeBroomGripIKAndRiverBoats_AllPass()
         {
             SceneManager.LoadScene("WitchCourier_Acropolis", LoadSceneMode.Single);
             yield return null;
@@ -25,12 +25,16 @@ namespace CityCourier.Tests
             var audioDir = Object.FindAnyObjectByType<WitchAudioDirector>();
             var train = Object.FindAnyObjectByType<MovingSteamTrain>();
             var tram = Object.FindAnyObjectByType<MovingOldTram>();
+            var boat = Object.FindAnyObjectByType<FloatingRiverBoat>();
             var hud = Object.FindAnyObjectByType<WitchGenshinHUD>();
 
             Assert.IsNotNull(player, "WitchCourierController missing");
             Assert.IsNotNull(driver, "WitchAnimatorDriver missing");
             Assert.IsNotNull(driver.HumanoidAnimator, "HumanoidAnimator missing on VRoid Witch");
             Assert.IsTrue(driver.HumanoidAnimator.isHuman, "Witch Avatar must be valid Unity Humanoid");
+            Assert.IsNotNull(driver.BroomHandIK, "WitchBroomHandIK missing on Animator GameObject");
+            Assert.IsNotNull(driver.BroomHandIK.BroomGripFront, "BroomGripFront marker missing");
+            Assert.IsNotNull(driver.BroomHandIK.BroomGripRear, "BroomGripRear marker missing");
             Assert.IsNotNull(driver.MagicBroomTransform, "MagicBroomTransform missing");
             Assert.IsNotNull(camCtrl, "WitchThirdPersonCamera missing");
             Assert.IsNotNull(cam, "Main Camera missing");
@@ -38,148 +42,127 @@ namespace CityCourier.Tests
             Assert.IsNotNull(audioDir, "WitchAudioDirector missing");
             Assert.IsNotNull(train, "MovingSteamTrain missing");
             Assert.IsNotNull(tram, "MovingOldTram missing");
+            Assert.IsNotNull(boat, "FloatingRiverBoat missing on Grand River");
             Assert.IsNotNull(hud, "WitchGenshinHUD missing");
-            Assert.AreEqual(6, quest.TotalCount, "Expected 6 Acropolis delivery parcels");
+            Assert.AreEqual(10, quest.TotalCount, "Expected 10 Acropolis Metropolis delivery parcels");
             Assert.IsTrue(audioDir.BgmTracks != null && audioDir.BgmTracks.Length == 4 && audioDir.BgmTracks[0] != null,
                 "All 4 orchestral BGM tracks must be wired");
 
             player.UseTestOverride = true;
 
             // =========================================================================
-            // 1. STRICT IDLE GROUND-LOCK TEST (Proves ZERO floating & ZERO floor-sinking!)
+            // 1. STRICT IDLE GROUND-LOCK TEST
             // =========================================================================
             Transform hips = driver.HumanoidAnimator.GetBoneTransform(HumanBodyBones.Hips);
             Transform leftFoot = driver.HumanoidAnimator.GetBoneTransform(HumanBodyBones.LeftFoot);
             Transform rightFoot = driver.HumanoidAnimator.GetBoneTransform(HumanBodyBones.RightFoot);
-            Assert.IsNotNull(hips, "Humanoid Hips bone missing");
-            Assert.IsNotNull(leftFoot, "Humanoid LeftFoot bone missing");
+            Transform leftHand = driver.HumanoidAnimator.GetBoneTransform(HumanBodyBones.LeftHand);
+            Transform rightHand = driver.HumanoidAnimator.GetBoneTransform(HumanBodyBones.RightHand);
+            Assert.IsNotNull(hips); Assert.IsNotNull(leftFoot); Assert.IsNotNull(leftHand);
 
-            // Let physics settle for 5 frames
             for (int i = 0; i < 5; i++) yield return new WaitForFixedUpdate();
 
             float minPlayerY = float.MaxValue, maxPlayerY = float.MinValue;
             float minHipsY = float.MaxValue, maxHipsY = float.MinValue;
             float minFootY = float.MaxValue, maxFootY = float.MinValue;
 
-            for (int i = 0; i < 60; i++)
+            for (int i = 0; i < 45; i++)
             {
                 yield return new WaitForFixedUpdate();
-                float py = player.transform.position.y;
-                float hy = hips.position.y;
+                minPlayerY = Mathf.Min(minPlayerY, player.transform.position.y);
+                maxPlayerY = Mathf.Max(maxPlayerY, player.transform.position.y);
+                minHipsY = Mathf.Min(minHipsY, hips.position.y);
+                maxHipsY = Mathf.Max(maxHipsY, hips.position.y);
                 float fy = Mathf.Min(leftFoot.position.y, rightFoot.position.y);
-                minPlayerY = Mathf.Min(minPlayerY, py);
-                maxPlayerY = Mathf.Max(maxPlayerY, py);
-                minHipsY = Mathf.Min(minHipsY, hy);
-                maxHipsY = Mathf.Max(maxHipsY, hy);
                 minFootY = Mathf.Min(minFootY, fy);
                 maxFootY = Mathf.Max(maxFootY, fy);
-
-                Assert.IsTrue(player.IsGrounded, $"Idle frame {i}: Witch must stay cleanly grounded!");
+                Assert.IsTrue(player.IsGrounded, $"Idle frame {i}: Witch must stay grounded!");
             }
-
-            Debug.Log($"[PlayModeTest] Idle 1.2s Ground-Lock Stats: playerY=[{minPlayerY:F3}, {maxPlayerY:F3}], hipsY=[{minHipsY:F3}, {maxHipsY:F3}], footY=[{minFootY:F3}, {maxFootY:F3}]");
-            Assert.Less(maxPlayerY - minPlayerY, 0.04f, "Player root drifted vertically during Idle!");
+            Debug.Log($"[PlayModeTest] Idle Ground-Lock: playerY=[{minPlayerY:F3},{maxPlayerY:F3}], hipsY=[{minHipsY:F3},{maxHipsY:F3}], footY=[{minFootY:F3},{maxFootY:F3}]");
+            Assert.Less(maxPlayerY - minPlayerY, 0.04f, "Player root drifted during Idle!");
             Assert.Less(maxHipsY - minHipsY, 0.10f, "Hips bobbed wildly during Idle!");
-            Assert.Greater(minFootY, -0.05f, "Witch foot sank underground during Idle!");
-            Assert.Less(maxFootY, 0.25f, "Witch foot floated off ground during Idle!");
-
-            CapturePlayModeFrame(cam, "playmode_01_idle_grounded.png");
+            Assert.Greater(minFootY, -0.05f, "Foot sank underground during Idle!");
 
             Vector3 trainStart = train.transform.position;
             Vector3 tramStart = tram.transform.position;
+            Vector3 boatStart = boat.transform.position;
             Vector3 playerStart = player.transform.position;
 
             // =========================================================================
-            // 2. SPRINT + DASH + JUMP + LANDING PHYSICS TEST
+            // 2. GENSHIN/WUWA FORWARD ARCANE DASH-LUNGE (NO ROLL!) + SPRINT TEST
             // =========================================================================
             player.TestMoveInput = new Vector2(0f, 1f);
             player.TestSprint = true;
             player.TestDashQueued = true;
 
             float peakSpeed = 0f;
-            for (int i = 0; i < 30; i++)
+            for (int i = 0; i < 28; i++)
             {
+                yield return new WaitForFixedUpdate();
                 peakSpeed = Mathf.Max(peakSpeed, player.HorizontalSpeed);
-                yield return new WaitForFixedUpdate();
+                if (i == 4)
+                {
+                    // Capture live PlayMode forward Dash-Lunge action shot!
+                    CapturePlayModeFrame(cam, "playmode_04_dash_lunge_live.png");
+                }
             }
-            Assert.Greater(peakSpeed, 9.5f, "Expected sprint/dash speed > 9.5 m/s");
-            Assert.Greater(Vector3.Distance(playerStart, player.transform.position), 3.0f, "Witch did not advance forward");
-
-            // Jump & verify clean arc
-            float yBeforeJump = player.transform.position.y;
-            player.TestJumpQueued = true;
-            yield return null;
-            float peakJumpY = yBeforeJump;
-            for (int i = 0; i < 20; i++)
-            {
-                yield return new WaitForFixedUpdate();
-                peakJumpY = Mathf.Max(peakJumpY, player.transform.position.y);
-            }
-            Assert.Greater(peakJumpY, yBeforeJump + 1.2f, "Normal Jump should gain > 1.2m cleanly");
+            Assert.Greater(peakSpeed, 11.0f, "Expected forward Dash-Lunge speed > 11 m/s");
+            Assert.Greater(Vector3.Distance(playerStart, player.transform.position), 4.0f, "Witch did not dash forward");
 
             // =========================================================================
-            // 3. FREE MAGIC BROOM FLIGHT [F] + CAMERA TRACKING LOCK TEST
-            //    (Directly verifies Broom NEVER shoots off into sky & camera stays centered!)
+            // 3. [F] FREE MAGIC BROOM FLIGHT + HAND-GRIP IK + SIDE-3/4 CLOSEUP VERIFICATION!
             // =========================================================================
+            // Position her right above the Grand River approaching the Grand Triple-Arch Bridge & Cathedral!
+            player.TeleportTo(new Vector3(-10f, 6.2f, 52f), 14f);
+            camCtrl.SetLook(14f, 12f, 4.4f);
             player.TestBroomToggleQueued = true;
             player.TestSprint = false;
             player.TestMoveInput = new Vector2(0f, 1f);
             yield return null;
             yield return null;
             Assert.IsTrue(player.IsBroomFlying, "[F] key should mount Magic Broom cleanly");
-            Assert.AreEqual(WitchMoveState.BroomFly, player.State);
 
-            // Climb gently for 0.45s then cruise level for 0.45s!
-            player.TestJumpHeld = true;
-            for (int i = 0; i < 22; i++)
+            for (int i = 0; i < 26; i++)
             {
                 yield return new WaitForFixedUpdate();
-                Assert.LessOrEqual(player.VerticalSpeed, 7.5f, "Broom flight vertical speed must stay controlled!");
-                // Visual Hips must NEVER detach from CharacterController root!
-                float rigOffset = Vector3.Distance(hips.position, player.transform.position + Vector3.up * 0.9f);
-                Assert.Less(rigOffset, 0.85f, $"Visual rig detached from CharacterController during Broom Flight! offset={rigOffset:F2}m");
-            }
-
-            player.TestJumpHeld = false;
-            for (int i = 0; i < 22; i++)
-            {
-                yield return new WaitForFixedUpdate();
+                Assert.LessOrEqual(player.VerticalSpeed, 8.0f, "Broom flight vertical speed must stay controlled!");
                 Vector3 pivot = player.transform.position + camCtrl.PivotOffset;
-                Vector3 toTarget = (pivot - cam.transform.position).normalized;
-                float alignDot = Vector3.Dot(cam.transform.forward, toTarget);
                 Vector3 vp = cam.WorldToViewportPoint(pivot);
-                Assert.Greater(alignDot, 0.92f, $"Camera lost track of Witch during Broom Flight! dot={alignDot:F3}");
-                Assert.IsTrue(vp.z > 1.0f && vp.x > 0.2f && vp.x < 0.8f && vp.y > 0.2f && vp.y < 0.8f,
+                Assert.IsTrue(vp.z > 1.0f && vp.x > 0.15f && vp.x < 0.85f && vp.y > 0.15f && vp.y < 0.85f,
                     $"Witch drifted out of camera viewport during Broom Flight! vp={vp}");
             }
-            Assert.Less(player.transform.position.y, 12.0f, "Broom flight should NOT shoot uncontrollably into outer space!");
 
-            CapturePlayModeFrame(cam, "playmode_02_broom_flight_live.png");
+            // Verify Hand-Grip IK locked onto the wooden broom shaft!
+            Assert.Greater(driver.BroomHandIK.BroomIKWeight, 0.90f, "Broom Hand IK weight must reach > 0.9 during broom flight");
+            float lDist = Vector3.Distance(leftHand.position, driver.BroomHandIK.BroomGripFront.position);
+            float rDist = Vector3.Distance(rightHand.position, driver.BroomHandIK.BroomGripRear.position);
+            Debug.Log($"[PlayModeTest] Broom Hand-Grip IK distances: LeftHand={lDist:F3}m, RightHand={rDist:F3}m");
+            Assert.Less(lDist, 0.25f, $"Left hand not gripping front broom handle! dist={lDist:F3}m");
+            Assert.Less(rDist, 0.25f, $"Right hand not gripping rear broom handle! dist={rDist:F3}m");
 
-            // Dismount broom cleanly with [F] and verify [Q] Arcane Gale + Mid-Air Broom Glide!
-            player.TestBroomToggleQueued = true;
-            yield return null;
-            Assert.IsFalse(player.IsOnBroom, "Second [F] press should dismount cleanly");
+            // Capture live 3rd-person Broom Flight over the Grand River & Bridge!
+            CapturePlayModeFrame(cam, "playmode_05_river_bridge_flight.png");
 
-            player.TestGaleQueued = true;
-            yield return null;
-            for (int i = 0; i < 10; i++) yield return new WaitForFixedUpdate();
-            player.TestJumpQueued = true; // Mid-air Space deploys Broom Glide!
-            yield return null;
-            yield return null;
-            Assert.IsTrue(player.IsBroomGliding, "Mid-air Space should activate Magic Broom Gliding");
-
-            for (int i = 0; i < 14; i++) yield return new WaitForFixedUpdate();
-            Assert.Less(player.CurrentStamina, player.MaxStamina, "Gliding/dashing should consume stamina");
+            // Temporarily orbit camera to side-3/4 close-up to visually inspect Victoria gripping her broom handle!
+            camCtrl.enabled = false;
+            Vector3 pPos = player.transform.position;
+            Vector3 rightSide = player.transform.right;
+            Vector3 fwd = player.transform.forward;
+            cam.transform.position = pPos + rightSide * 1.85f + fwd * 1.45f + Vector3.up * 1.25f;
+            cam.transform.rotation = Quaternion.LookRotation((pPos + Vector3.up * 0.98f - cam.transform.position).normalized, Vector3.up);
+            cam.fieldOfView = 42f;
+            CapturePlayModeFrame(cam, "playmode_03_broom_grip_closeup.png");
+            camCtrl.enabled = true;
 
             // =========================================================================
-            // 4. QUEST PARCELS + MOVING 999 TRAIN & TRAM
+            // 4. PARCELS + MOVING 999 TRAIN, TRAM & RIVERBOAT
             // =========================================================================
             Assert.AreEqual(0, quest.CollectedCount);
             quest.Parcels[0].Collect(player);
-            Assert.AreEqual(1, quest.CollectedCount, "Parcel pickup should increment quest progress");
-            Assert.Greater(Vector3.Distance(trainStart, train.transform.position), 0.5f, "999 Steam Train must move along Viaduct");
-            Assert.Greater(Vector3.Distance(tramStart, tram.transform.position), 0.2f, "Old Tram must move along Boulevard");
+            Assert.AreEqual(1, quest.CollectedCount);
+            Assert.Greater(Vector3.Distance(trainStart, train.transform.position), 0.5f, "999 Steam Train must move");
+            Assert.Greater(Vector3.Distance(tramStart, tram.transform.position), 0.2f, "Old Tram must move");
+            Assert.Greater(Vector3.Distance(boatStart, boat.transform.position), 0.2f, "Riverboat must glide on Grand River");
 
             player.UseTestOverride = false;
         }

@@ -15,6 +15,7 @@ namespace WitchCourier
         public WitchCourierController Controller;
         public Transform ArmatureRoot;
         public Animator HumanoidAnimator;
+        public WitchBroomHandIK BroomHandIK;
         public Transform MagicBroomTransform;
         public ParticleSystem BroomSparkleVFX;
         public ParticleSystem DashBurstVFX;
@@ -83,6 +84,8 @@ namespace WitchCourier
                 HumanoidAnimator = root.GetComponentInChildren<Animator>(true);
             if (HumanoidAnimator != null)
                 HumanoidAnimator.applyRootMotion = false;
+            if (BroomHandIK == null && HumanoidAnimator != null)
+                BroomHandIK = HumanoidAnimator.GetComponent<WitchBroomHandIK>();
 
             // Discover VRoid Face SkinnedMeshRenderer & BlendShapes (Blink / Joy / Fun!)
             foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -144,37 +147,45 @@ namespace WitchCourier
                 HumanoidAnimator.SetBool(HashSliding, Controller.IsSliding);
             }
 
-            // Keep visual root cleanly planted at exact Y = 0 on ground; subtle +/-3.5cm hover breath ONLY while airborne on Magic Broom!
+            // Keep visual root cleanly planted at exact Y = 0 on ground; subtle +/-3cm hover breath when airborne on broom,
+            // plus crisp aerodynamic forward lean burst during Genshin/WuWa "슈욱!" Arcane Dash!
             if (Controller.VisualRoot != null)
             {
-                float broomHoverY = onBroom ? (0.12f + 0.035f * Mathf.Sin(hoverTime * 3.6f)) : 0f;
-                float broomBankZ = -Controller.TurnInputRate * (onBroom ? 15f : (Controller.IsWallRunning ? 0f : 4f));
+                float broomHoverY = onBroom ? (0.08f + 0.03f * Mathf.Sin(hoverTime * 3.4f)) : 0f;
+                float broomBankZ = -Controller.TurnInputRate * (onBroom ? 16f : (Controller.IsWallRunning ? 0f : 4.5f));
                 float wallRollZ = Controller.IsWallRunning ? -Controller.WallRunSide * 16f : 0f;
-                float broomPitchX = onBroom ? Mathf.Clamp(-Controller.VerticalSpeed * 1.8f + Controller.HorizontalSpeed * 0.45f, -14f, 16f) : 0f;
+                float dashLeanX = Controller.IsDashing && !onBroom ? 14f : 0f;
+                float broomPitchX = onBroom ? Mathf.Clamp(-Controller.VerticalSpeed * 2.0f + Controller.HorizontalSpeed * 0.45f, -15f, 16f) : dashLeanX;
 
                 Vector3 targetLocalPos = new Vector3(0f, broomHoverY * broomBlend, 0f);
-                Quaternion targetLocalRot = Quaternion.Euler(broomPitchX * broomBlend, 0f, broomBankZ + wallRollZ);
+                Quaternion targetLocalRot = Quaternion.Euler(onBroom ? broomPitchX * broomBlend : dashLeanX, 0f, broomBankZ + wallRollZ);
 
                 Controller.VisualRoot.localPosition = Vector3.Lerp(Controller.VisualRoot.localPosition, targetLocalPos, 1f - Mathf.Exp(-14f * dt));
-                Controller.VisualRoot.localRotation = Quaternion.Slerp(Controller.VisualRoot.localRotation, targetLocalRot, 1f - Mathf.Exp(-12f * dt));
+                Controller.VisualRoot.localRotation = Quaternion.Slerp(Controller.VisualRoot.localRotation, targetLocalRot, 1f - Mathf.Exp(-14f * dt));
             }
 
             // Smooth world-meter Magic Broom positioning (MagicBroomPivot has +Z = lantern front, -Z = straw tail):
-            // On foot -> stylishly holstered diagonally across her lower back (clear of hat & face!);
-            // On Broom -> horizontal right beneath her seated hips!
+            // On foot -> diagonally holstered behind back; On Broom -> positioned directly beneath her side-saddle hips
+            // with the wooden shaft extending cleanly forward right into BOTH of her gripping hands!
             if (MagicBroomTransform != null)
             {
                 float gentleFloat = 0.020f * Mathf.Sin(hoverTime * 2.6f);
                 Vector3 backPos = new Vector3(-0.04f, 0.92f + gentleFloat, -0.25f);
                 Quaternion backRot = Quaternion.Euler(34f, -118f, 0f);
 
-                float ridePitch = Mathf.Clamp(-Controller.VerticalSpeed * 2.2f + 2.5f * Mathf.Sin(hoverTime * 3.0f), -16f, 16f);
+                float ridePitch = Mathf.Clamp(-Controller.VerticalSpeed * 2.2f + 2.0f * Mathf.Sin(hoverTime * 3.0f), -16f, 16f);
                 float rideBank = -Controller.TurnInputRate * 18f;
-                Vector3 ridePos = new Vector3(0f, 0.62f + 0.03f * Mathf.Sin(hoverTime * 3.6f), 0.14f);
-                Quaternion rideRot = Quaternion.Euler(ridePitch, 0f, rideBank);
+                Vector3 ridePos = new Vector3(0f, 0.87f + 0.025f * Mathf.Sin(hoverTime * 3.4f), 0.14f);
+                Quaternion rideRot = Quaternion.Euler(ridePitch - 4f, 0f, rideBank);
 
                 MagicBroomTransform.localPosition = Vector3.Lerp(backPos, ridePos, broomBlend);
                 MagicBroomTransform.localRotation = Quaternion.Slerp(backRot, rideRot, broomBlend);
+            }
+
+            // Drive Humanoid Hand IK weight cleanly onto the broom shaft!
+            if (BroomHandIK != null)
+            {
+                BroomHandIK.BroomIKWeight = Mathf.SmoothStep(0f, 1f, broomBlend);
             }
 
             // Sparkle particle trail when riding Magic Broom or Sprinting/Dashing
