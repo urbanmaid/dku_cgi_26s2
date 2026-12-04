@@ -1,5 +1,6 @@
 ﻿<Solution>
   <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="WitchCourier.Runtime.csproj" />
   <Project Path="CityCourier.Runtime.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="CityCourier.Editor.csproj" />
