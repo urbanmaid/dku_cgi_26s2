@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MAT_Acropolis_HillsideTerrain
+  m_Shader: {fileID: 4800000, guid: 5b7c4fa203029fc42bd02e6b9b08f2b9, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _CobbleBump:
+        m_Texture: {fileID: 2800000, guid: 5f87193a5e4de7845ac21a2ee3b28957, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CobbleMap:
+        m_Texture: {fileID: 2800000, guid: 835b8e3da78fb1a4eab77c677bec41fc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StoneBump:
+        m_Texture: {fileID: 2800000, guid: 54ca0929fb3715648bccd3afd32d56da, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StoneMap:
+        m_Texture: {fileID: 2800000, guid: 3a1c4fe25b08875439e4c54a86291ecd, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _TileScale: 0.18
+    m_Colors:
+    - _CliffTint: {r: 0.52, g: 0.47999996, b: 0.45999992, a: 1}
+    - _CobbleTint: {r: 0.72, g: 0.7, b: 0.72, a: 1}
+    - _GrassDark: {r: 0.13999996, g: 0.20999995, b: 0.15999997, a: 1}
+    - _GrassLight: {r: 0.25999996, g: 0.33999997, b: 0.21999997, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

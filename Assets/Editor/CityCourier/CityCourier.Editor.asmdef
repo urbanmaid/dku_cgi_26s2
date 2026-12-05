@@ -1,5 +1,10 @@
 {
   "name": "CityCourier.Editor",
-  "references": ["CityCourier.Runtime"],
+  "references": [
+    "CityCourier.Runtime",
+    "WitchCourier.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
+  ],
   "includePlatforms": ["Editor"]
 }

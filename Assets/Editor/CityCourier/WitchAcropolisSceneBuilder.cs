@@ -2165,8 +2165,12 @@ namespace CityCourier.Editor
         private static void RegisterSceneInBuildSettings(string scenePath)
         {
             var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            list.RemoveAll(s => s.path == scenePath);
-            list.Insert(0, new EditorBuildSettingsScene(scenePath, true));
+            int sceneIndex = list.FindIndex(s => s.path == scenePath);
+            var scene = new EditorBuildSettingsScene(scenePath, true);
+            if (sceneIndex >= 0)
+                list[sceneIndex] = scene;
+            else
+                list.Add(scene);
             EditorBuildSettings.scenes = list.ToArray();
         }
 
