@@ -140,7 +140,7 @@ namespace WitchCourier
             void Adjust(int delta)
             {
                 WitchAudioSettings.AdjustVolume(key, delta);
-                GetComponent<WitchAudioDirector>()?.RefreshVolumes();
+                //GetComponent<WitchAudioDirector>()?.RefreshVolumes();
                 UpdateLabel();
             }
         }
