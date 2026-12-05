@@ -33,8 +33,6 @@ namespace WitchCourier
 
         private void Update()
         {
-            if (Time.timeScale == 0f) return;
-
             if (!MissionCompleted)
                 ElapsedSeconds += Time.deltaTime;
 

@@ -90,13 +90,13 @@ namespace WitchCourier
 
         private void LateUpdate()
         {
-            if (Target == null || Time.timeScale == 0f) return;
+            if (Target == null) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (!initialized) SnapImmediate();
 
             var kb = Keyboard.current;
             var mouse = Mouse.current;
-            if (!Target.UseTestOverride && kb != null && kb.tabKey.wasPressedThisFrame)
+            if (!Target.UseTestOverride && kb != null && (kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
             {
                 bool unlocking = Cursor.lockState == CursorLockMode.Locked;
                 Cursor.lockState = unlocking ? CursorLockMode.None : CursorLockMode.Locked;

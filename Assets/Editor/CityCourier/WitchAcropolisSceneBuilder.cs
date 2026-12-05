@@ -825,7 +825,6 @@ namespace CityCourier.Editor
             hud.Player = controller;
             hud.QuestManager = questMgr;
             hud.AudioDirector = audioDir;
-            sysGo.AddComponent<WitchPauseMenu>();
 
             AuditSceneGeometry(townRoot);
 
@@ -2165,12 +2164,8 @@ namespace CityCourier.Editor
         private static void RegisterSceneInBuildSettings(string scenePath)
         {
             var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            int sceneIndex = list.FindIndex(s => s.path == scenePath);
-            var scene = new EditorBuildSettingsScene(scenePath, true);
-            if (sceneIndex >= 0)
-                list[sceneIndex] = scene;
-            else
-                list.Add(scene);
+            list.RemoveAll(s => s.path == scenePath);
+            list.Insert(0, new EditorBuildSettingsScene(scenePath, true));
             EditorBuildSettings.scenes = list.ToArray();
         }
 

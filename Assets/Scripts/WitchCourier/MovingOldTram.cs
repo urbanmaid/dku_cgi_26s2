@@ -21,7 +21,7 @@ namespace WitchCourier
             {
                 pauseTimer -= Time.deltaTime;
                 if (pauseTimer <= 0f && BellSource != null && BellClip != null)
-                    BellSource.PlayOneShot(BellClip, 0.65f * WitchAudioSettings.ReadVolume(WitchAudioSettings.SfxKey));
+                    BellSource.PlayOneShot(BellClip, 0.65f);
                 return;
             }
 
@@ -33,6 +33,9 @@ namespace WitchCourier
             else if (t <= 0f) { t = 0f; dir = 1; pauseTimer = PauseAtEnds; }
 
             transform.position = Vector3.Lerp(PointA, PointB, t);
+            Vector3 fwd = (dir > 0 ? (PointB - PointA) : (PointA - PointB)).normalized;
+            if (fwd.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(fwd, Vector3.up), 8f * Time.deltaTime);
         }
     }
 }

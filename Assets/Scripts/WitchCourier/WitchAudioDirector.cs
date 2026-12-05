@@ -61,33 +61,23 @@ namespace WitchCourier
 
         private AudioSource ambSource;
         private AudioSource sfxSource;
-        private float bgmVolume;
 
         private AudioSource ActiveBgmSource => usingSourceA ? bgmSourceA : bgmSourceB;
         private AudioSource FadingBgmSource => usingSourceA ? bgmSourceB : bgmSourceA;
 
         private void Awake()
         {
-            bgmSourceA = CreateFlatAudioSource(loop: true);
-            bgmSourceB = CreateFlatAudioSource(loop: true);
-            ambSource = CreateFlatAudioSource(loop: true);
-            sfxSource = CreateFlatAudioSource(loop: false);
-            RefreshVolumes();
+            bgmSourceA = CreateFlatAudioSource(loop: true, volume: BgmMaxVolume);
+            bgmSourceB = CreateFlatAudioSource(loop: true, volume: 0f);
+            ambSource = CreateFlatAudioSource(loop: true, volume: AmbienceVolume);
+            sfxSource = CreateFlatAudioSource(loop: false, volume: 0.90f);
         }
 
-        internal void RefreshVolumes()
-        {
-            bgmVolume = BgmMaxVolume * WitchAudioSettings.ReadVolume(WitchAudioSettings.BgmKey);
-            float sfxVolume = WitchAudioSettings.ReadVolume(WitchAudioSettings.SfxKey);
-            ambSource.volume = AmbienceVolume * sfxVolume;
-            sfxSource.volume = 0.90f * sfxVolume;
-            ApplyCrossfadeVolumes();
-        }
-
-        private AudioSource CreateFlatAudioSource(bool loop)
+        private AudioSource CreateFlatAudioSource(bool loop, float volume)
         {
             var src = gameObject.AddComponent<AudioSource>();
             src.loop = loop;
+            src.volume = volume;
             src.spatialBlend = 0f;
             src.playOnAwake = false;
             return src;
@@ -100,12 +90,14 @@ namespace WitchCourier
                 CurrentTrackIndex = 0;
                 preferredTownTrackIndex = 0;
                 bgmSourceA.clip = BgmTracks[0];
+                bgmSourceA.volume = BgmMaxVolume;
                 bgmSourceA.Play();
             }
 
             if (RainAmbienceLoop != null)
             {
                 ambSource.clip = RainAmbienceLoop;
+                ambSource.volume = AmbienceVolume;
                 ambSource.Play();
             }
 
@@ -136,8 +128,6 @@ namespace WitchCourier
 
         private void Update()
         {
-            if (Time.timeScale == 0f) return;
-
             if (Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame)
                 CycleBgmTrack();
 
@@ -183,18 +173,13 @@ namespace WitchCourier
 
             float dur = Mathf.Max(0.15f, CrossfadeDuration);
             crossfadeTimer = Mathf.Min(1f, crossfadeTimer + Time.unscaledDeltaTime / dur);
-            ApplyCrossfadeVolumes();
+            // Smooth equal-power crossfade curve
+            float t = crossfadeTimer * crossfadeTimer * (3f - 2f * crossfadeTimer);
+            ActiveBgmSource.volume = Mathf.Lerp(0f, BgmMaxVolume, t);
+            FadingBgmSource.volume = Mathf.Lerp(BgmMaxVolume, 0f, t);
 
             if (crossfadeTimer >= 1f && FadingBgmSource.isPlaying)
                 FadingBgmSource.Stop();
-        }
-
-        private void ApplyCrossfadeVolumes()
-        {
-            // Smooth equal-power crossfade curve
-            float t = crossfadeTimer * crossfadeTimer * (3f - 2f * crossfadeTimer);
-            ActiveBgmSource.volume = Mathf.Lerp(0f, bgmVolume, t);
-            FadingBgmSource.volume = Mathf.Lerp(bgmVolume, 0f, t);
         }
 
         public void CycleBgmTrack()

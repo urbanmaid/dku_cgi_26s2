@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 namespace WitchCourier
@@ -16,68 +15,36 @@ namespace WitchCourier
         public float BobFrequency = 1.6f;
         public float RollDegrees = 2.8f;
 
-        private const float RespawnDelay = 2f;
         private float phaseOffset;
-        private float respawnAt;
-        private bool waitingToRespawn;
+        private bool goingToB = true;
         private Vector3 basePos;
-        private Quaternion heading;
-        private Renderer[] hullRenderers;
-        private Light[] lanterns;
-        private Collider[] hullColliders;
 
         private void Start()
         {
-            phaseOffset = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-            hullRenderers = Array.FindAll(GetComponentsInChildren<Renderer>(true), renderer => !renderer.forceRenderingOff);
-            lanterns = Array.FindAll(GetComponentsInChildren<Light>(true), light => light.enabled);
-            hullColliders = Array.FindAll(GetComponentsInChildren<Collider>(true), collider => collider.enabled);
-
-            Vector3 direction = PointB - PointA;
-            direction.y = 0f;
-            heading = direction.sqrMagnitude > 0.0001f
-                ? Quaternion.LookRotation(direction, Vector3.up)
-                : transform.rotation;
-            basePos = PointA;
-            ApplyPose();
+            phaseOffset = Random.Range(0f, Mathf.PI * 2f);
+            basePos = transform.position;
         }
 
         private void Update()
         {
-            if (waitingToRespawn)
-            {
-                if (Time.time < respawnAt) return;
+            Vector3 target = goingToB ? PointB : PointA;
+            Vector3 flatTarget = new Vector3(target.x, basePos.y, target.z);
+            basePos = Vector3.MoveTowards(basePos, flatTarget, Speed * Time.deltaTime);
 
-                basePos = PointA;
-                ApplyPose();
-                SetBoatPresent(true);
-                waitingToRespawn = false;
-                return;
+            Vector3 dir = flatTarget - basePos;
+            if (dir.sqrMagnitude > 0.01f)
+            {
+                Quaternion look = Quaternion.LookRotation(dir.normalized, Vector3.up);
+                float t = Time.time * BobFrequency + phaseOffset;
+                Quaternion sway = Quaternion.Euler(Mathf.Sin(t * 0.75f) * 1.4f, 0f, Mathf.Cos(t) * RollDegrees);
+                transform.rotation = Quaternion.Slerp(transform.rotation, look * sway, 3.0f * Time.deltaTime);
             }
 
-            basePos = Vector3.MoveTowards(basePos, PointB, Speed * Time.deltaTime);
-            ApplyPose();
+            float bob = Mathf.Sin(Time.time * BobFrequency + phaseOffset) * BobAmplitude;
+            transform.position = new Vector3(basePos.x, target.y + bob, basePos.z);
 
-            if (!basePos.Equals(PointB)) return;
-
-            SetBoatPresent(false);
-            waitingToRespawn = true;
-            respawnAt = Time.time + RespawnDelay;
-        }
-
-        private void ApplyPose()
-        {
-            float t = Time.time * BobFrequency + phaseOffset;
-            float bob = Mathf.Sin(t) * BobAmplitude;
-            Quaternion sway = Quaternion.Euler(Mathf.Sin(t * 0.75f) * 1.4f, 0f, Mathf.Cos(t) * RollDegrees);
-            transform.SetPositionAndRotation(basePos + Vector3.up * bob, heading * sway);
-        }
-
-        private void SetBoatPresent(bool present)
-        {
-            foreach (Renderer renderer in hullRenderers) renderer.forceRenderingOff = !present;
-            foreach (Light lantern in lanterns) lantern.enabled = present;
-            foreach (Collider collider in hullColliders) collider.enabled = present;
+            if (Vector3.Distance(new Vector3(basePos.x, 0f, basePos.z), new Vector3(target.x, 0f, target.z)) < 0.8f)
+                goingToB = !goingToB;
         }
     }
 }

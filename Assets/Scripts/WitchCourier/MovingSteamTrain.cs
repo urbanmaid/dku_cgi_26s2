@@ -31,7 +31,7 @@ namespace WitchCourier
             {
                 whistledThisPass = true;
                 if (WhistleSource != null && WhistleClip != null)
-                    WhistleSource.PlayOneShot(WhistleClip, 0.72f * WitchAudioSettings.ReadVolume(WitchAudioSettings.SfxKey));
+                    WhistleSource.PlayOneShot(WhistleClip, 0.72f);
             }
         }
     }
