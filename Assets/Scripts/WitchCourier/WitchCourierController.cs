@@ -81,7 +81,11 @@ namespace WitchCourier
         public bool IsSliding => slideTimer > 0f;
         public bool IsDashing => dashTimer > 0f;
         public float TurnInputRate { get; private set; }
-        public Vector3 SafeRespawnPoint { get; set; }
+        public Vector3 SafeRespawnPoint
+        {
+            get => checkpointPosition ?? lastGroundedPosition;
+            set => checkpointPosition = value;
+        }
 
         // Events for Audio, Animator & VFX
         public event Action OnJumped;
@@ -123,6 +127,9 @@ namespace WitchCourier
         private float defaultHeight = 1.66f;
         private float defaultCenterY = 0.83f;
         private int solidWorldMask;
+        private Vector3? checkpointPosition;
+        private Vector3 lastGroundedPosition;
+        private float lastGroundedYaw;
         private Transform broomPickup;
         private Transform broomMountParent;
 
@@ -164,7 +171,8 @@ namespace WitchCourier
             defaultHeight = cc.height;
             defaultCenterY = cc.center.y;
             CurrentStamina = MaxStamina;
-            SafeRespawnPoint = transform.position;
+            lastGroundedPosition = transform.position;
+            lastGroundedYaw = transform.eulerAngles.y;
             prevYaw = transform.eulerAngles.y;
             solidWorldMask = ~LayerMask.GetMask("Ignore Raycast");
         }
@@ -495,7 +503,7 @@ namespace WitchCourier
             {
                 if (!HasBroom || FlightSecondsRemaining <= 0f)
                 {
-                    TeleportTo(SafeRespawnPoint + Vector3.up * 0.4f);
+                    Respawn();
                     return;
                 }
                 if (!IsBroomFlying) StartBroomFlight();
@@ -549,17 +557,27 @@ namespace WitchCourier
 
             // Safe respawn if ever falling off world bounds
             if (transform.position.y < -14f)
+                Respawn();
+            else if (!checkpointPosition.HasValue && !IsOnBroom && jumpSuppressGroundTimer <= 0f && HasFloorBelow())
             {
-                TeleportTo(SafeRespawnPoint + Vector3.up * 0.4f, 0f);
+                lastGroundedPosition = transform.position;
+                lastGroundedYaw = transform.eulerAngles.y;
             }
 
             wasGrounded = IsGrounded;
         }
 
-        private bool IsTouchingFloor(CollisionFlags flags)
+        private void Respawn()
         {
-            if ((flags & CollisionFlags.Below) != 0) return true;
+            float yaw = checkpointPosition.HasValue ? 0f : lastGroundedYaw;
+            TeleportTo(SafeRespawnPoint + Vector3.up * 0.4f, yaw);
+        }
 
+        private bool IsTouchingFloor(CollisionFlags flags) =>
+            (flags & CollisionFlags.Below) != 0 || HasFloorBelow();
+
+        private bool HasFloorBelow()
+        {
             Bounds bounds = cc.bounds;
             Vector3 origin = new Vector3(bounds.center.x, bounds.min.y + 0.1f, bounds.center.z);
             return Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 0.1f + cc.skinWidth,

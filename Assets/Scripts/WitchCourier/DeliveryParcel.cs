@@ -9,6 +9,7 @@ namespace WitchCourier
         public Transform VisualFloatingRoot;
         public GameObject PillarBeam;
         public ParticleSystem CollectBurst;
+        [SerializeField] private bool useAsRespawnPoint = true;
         public bool Collected { get; private set; }
 
         public event Action<DeliveryParcel> OnCollected;
@@ -39,7 +40,7 @@ namespace WitchCourier
         {
             if (Collected) return;
             Collected = true;
-            if (witch != null) witch.SafeRespawnPoint = transform.position + Vector3.up * 0.4f;
+            if (witch != null && useAsRespawnPoint) witch.SafeRespawnPoint = transform.position + Vector3.up * 0.4f;
             if (VisualFloatingRoot != null) VisualFloatingRoot.gameObject.SetActive(false);
             if (PillarBeam != null) PillarBeam.SetActive(false);
             if (CollectBurst != null) CollectBurst.Play();

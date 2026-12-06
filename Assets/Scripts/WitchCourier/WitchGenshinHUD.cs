@@ -420,9 +420,12 @@ namespace WitchCourier
 
                 if (QuestManager.MissionCompleted)
                 {
-                    if (questTitleText != null) questTitleText.text = "야간 특급 배달 완료!";
+                    if (questTitleText != null)
+                        questTitleText.text = QuestManager.FinalGoalBeacon != null ? "야간 특급 배달 완료!" : "우편물 수거 완료!";
                     if (questTargetText != null)
-                        questTargetText.text = $"완료 기록 {QuestManager.ElapsedSeconds:F1}s · 자유롭게 비행하세요";
+                        questTargetText.text = QuestManager.FinalGoalBeacon != null
+                            ? $"완료 기록 {QuestManager.ElapsedSeconds:F1}s · 자유롭게 비행하세요"
+                            : $"완료 기록 {QuestManager.ElapsedSeconds:F1}s";
                 }
                 else if (QuestManager.AllParcelsCollected && QuestManager.FinalGoalBeacon != null)
                 {

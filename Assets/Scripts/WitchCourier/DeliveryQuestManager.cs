@@ -42,14 +42,15 @@ namespace WitchCourier
             if (ToastTimer > 0f)
                 ToastTimer = Mathf.Max(0f, ToastTimer - Time.deltaTime);
 
-            if (AllParcelsCollected && !MissionCompleted && Player != null && FinalGoalBeacon != null)
+            if (AllParcelsCollected && !MissionCompleted &&
+                (FinalGoalBeacon == null || (Player != null &&
+                Vector3.Distance(Player.transform.position, FinalGoalBeacon.position) <= GoalRadius)))
             {
-                if (Vector3.Distance(Player.transform.position, FinalGoalBeacon.position) <= GoalRadius)
-                {
-                    MissionCompleted = true;
-                    ShowToast($"특급 배달 임무 완수! 클리어 타임: {ElapsedSeconds:F1}초", 8f);
-                    OnMissionComplete?.Invoke(ElapsedSeconds);
-                }
+                MissionCompleted = true;
+                ShowToast(FinalGoalBeacon == null
+                    ? $"모든 우편물({CollectedCount}/{TotalCount}) 수거 완료!"
+                    : $"특급 배달 임무 완수! 클리어 타임: {ElapsedSeconds:F1}초", 8f);
+                OnMissionComplete?.Invoke(ElapsedSeconds);
             }
         }
 
@@ -78,9 +79,9 @@ namespace WitchCourier
         private void HandleParcelCollected(DeliveryParcel parcel)
         {
             CollectedCount++;
-            if (AllParcelsCollected)
+            if (AllParcelsCollected && FinalGoalBeacon != null)
             {
-                if (FinalGoalBeacon != null) FinalGoalBeacon.gameObject.SetActive(true);
+                FinalGoalBeacon.gameObject.SetActive(true);
                 ShowToast($"모든 우편물({CollectedCount}/{TotalCount}) 수거 완료! {FinalGoalName} 배달 지점으로 이동하세요!", 6f);
             }
             else
