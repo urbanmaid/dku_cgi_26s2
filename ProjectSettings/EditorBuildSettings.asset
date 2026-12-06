@@ -20,5 +20,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Witch_2.unity
     guid: 13e201d3b4de8964bb7ab16a477de49b
+  - enabled: 1
+    path: Assets/Scenes/Wich_3.unity
+    guid: 9d5dc9dab06a4ff9ae1af592375cc3dd
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

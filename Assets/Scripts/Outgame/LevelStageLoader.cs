@@ -34,6 +34,22 @@ public sealed class LevelStageLoader : MonoBehaviour
         LevelInstance.SetActive(true);
         LoadedLevel = level;
 
+        var quest = LevelInstance.GetComponentInChildren<DeliveryQuestManager>();
+        if (quest != null)
+        {
+            foreach (GameObject root in gameObject.scene.GetRootGameObjects())
+            {
+                var hud = root.GetComponentInChildren<WitchGenshinHUD>();
+                if (hud == null || hud.Player == null) continue;
+
+                if (quest.Player == null) quest.Player = hud.Player;
+                if (hud.QuestManager == null) hud.QuestManager = quest;
+                if (hud.AudioDirector != null && hud.AudioDirector.QuestManager == null)
+                    hud.AudioDirector.QuestManager = quest;
+                break;
+            }
+        }
+
         if (level.levelGroup == 0 && level.levelIndex == 0)
         {
             foreach (GameObject root in gameObject.scene.GetRootGameObjects())

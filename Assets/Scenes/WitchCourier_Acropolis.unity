@@ -430,6 +430,7 @@ MonoBehaviour:
   CameraTransform: {fileID: 153894260}
   VisualRoot: {fileID: 1060277801}
   broomPickupSpawn: {fileID: 0}
+  broomPickupEffect: {fileID: 0}
   waterVolumes: []
   guardVisionVolumes: []
   respawnAtLevelStartWithoutCheckpoint: 0
@@ -514,6 +515,7 @@ GameObject:
   - component: {fileID: 339034112}
   - component: {fileID: 339034111}
   - component: {fileID: 339034110}
+  - component: {fileID: 339034113}
   m_Layer: 0
   m_Name: WitchCourier_Systems
   m_TagString: Untagged
@@ -593,6 +595,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &339034113
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 339034109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 557e07181389478aa114439179e85a8f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: WitchCourier.Runtime::WitchCourier.WitchPauseMenu
+  menuScene: MenuScene
 --- !u!1 &353746703
 GameObject:
   m_ObjectHideFlags: 0

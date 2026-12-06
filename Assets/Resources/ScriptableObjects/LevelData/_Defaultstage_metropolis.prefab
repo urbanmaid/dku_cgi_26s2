@@ -202,6 +202,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 421950912395297304}
   PillarBeam: {fileID: 0}
   CollectBurst: {fileID: 5561808064937255620}
+  useAsRespawnPoint: 1
 --- !u!1 &110253575226669782
 GameObject:
   m_ObjectHideFlags: 0
@@ -403,6 +404,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 591937610593729939}
   PillarBeam: {fileID: 0}
   CollectBurst: {fileID: 8025783219385739587}
+  useAsRespawnPoint: 1
 --- !u!1 &115037411421855245
 GameObject:
   m_ObjectHideFlags: 0
@@ -29384,6 +29386,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 6082435952816905640}
   PillarBeam: {fileID: 0}
   CollectBurst: {fileID: 8331004658242947024}
+  useAsRespawnPoint: 1
 --- !u!1 &2182203226575344082
 GameObject:
   m_ObjectHideFlags: 0
@@ -66275,6 +66278,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8708307614965075341}
   - component: {fileID: 8543225371645384833}
+  - component: {fileID: 3779650744506764984}
   m_Layer: 0
   m_Name: 09_DeliveryQuestWaypoints
   m_TagString: Untagged
@@ -66334,6 +66338,22 @@ MonoBehaviour:
   - {fileID: 9186909827712876049}
   FinalGoalBeacon: {fileID: 4979645106794435754}
   GoalRadius: 4.2
+  DistrictName: "\uC544\uD06C\uB85C\uD3F4\uB9AC\uC2A4"
+  FinalGoalName: "\uC911\uC559 \uAD11\uC7A5 \uBD84\uC218\uB300"
+  mailboxClickTarget: {fileID: 0}
+--- !u!114 &3779650744506764984
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3408987978088794885}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14c5899f2f37b8040949d9768088f492, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: WitchCourier.Runtime::WitchCourier.WitchDeliveryResults
+  menuScene: MenuScene
 --- !u!1 &3421428194260727265
 GameObject:
   m_ObjectHideFlags: 0
@@ -77223,6 +77243,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 2396649973056534762}
   PillarBeam: {fileID: 0}
   CollectBurst: {fileID: 6154188035673396153}
+  useAsRespawnPoint: 1
 --- !u!1 &3986906280366912894
 GameObject:
   m_ObjectHideFlags: 0
@@ -88064,6 +88085,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 4548535926289891629}
   PillarBeam: {fileID: 0}
   CollectBurst: {fileID: 3350451293972804294}
+  useAsRespawnPoint: 1
 --- !u!1 &4264673484854580187
 GameObject:
   m_ObjectHideFlags: 0
@@ -111155,6 +111177,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 9145565538259917225}
   PillarBeam: {fileID: 0}
   CollectBurst: {fileID: 8991285827927234750}
+  useAsRespawnPoint: 1
 --- !u!1 &5600077233140728263
 GameObject:
   m_ObjectHideFlags: 0
@@ -112533,6 +112556,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 6015055160071600208}
   PillarBeam: {fileID: 0}
   CollectBurst: {fileID: 7231941149134955905}
+  useAsRespawnPoint: 1
 --- !u!1 &6347702959517543254
 GameObject:
   m_ObjectHideFlags: 0
@@ -117949,6 +117973,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 688721667158522346}
   PillarBeam: {fileID: 0}
   CollectBurst: {fileID: 7444786302760774783}
+  useAsRespawnPoint: 1
 --- !u!1 &6898721477708234674
 GameObject:
   m_ObjectHideFlags: 0
@@ -118053,6 +118078,7 @@ MonoBehaviour:
   Speed: 13.5
   WhistleSource: {fileID: 3517929517016508416}
   WhistleClip: {fileID: 8300000, guid: b8425012b4faa0f479bac7f9d2b86e54, type: 3}
+  initialProgress: 0.42
 --- !u!82 &3517929517016508416
 AudioSource:
   m_ObjectHideFlags: 0
@@ -135446,6 +135472,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 1961000712850648829}
   PillarBeam: {fileID: 0}
   CollectBurst: {fileID: 2469425160367669891}
+  useAsRespawnPoint: 1
 --- !u!1 &8139238060743598938
 GameObject:
   m_ObjectHideFlags: 0
@@ -141604,6 +141631,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 694246457780972586}
   PillarBeam: {fileID: 0}
   CollectBurst: {fileID: 950654666814691387}
+  useAsRespawnPoint: 1
 --- !u!1 &8512259773647508409
 GameObject:
   m_ObjectHideFlags: 0

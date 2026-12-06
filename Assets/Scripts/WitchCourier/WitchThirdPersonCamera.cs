@@ -92,7 +92,7 @@ namespace WitchCourier
 
         private void LateUpdate()
         {
-            if (Target == null || (pauseMenu != null && pauseMenu.IsPaused)) return;
+            if (Target == null || Time.timeScale <= 0f || (pauseMenu != null && pauseMenu.IsPaused)) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (!initialized) SnapImmediate();
 

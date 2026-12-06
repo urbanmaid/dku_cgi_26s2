@@ -287,7 +287,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LevelSelector
   background: {fileID: 2800000, guid: f9e055e5f3054f98b542380ea1d62c1c, type: 3}
   selectionArrow: {fileID: 2800000, guid: 4fe20d8ab6bd49f390279ff3aa2e8876, type: 3}
-  levels: []
+  menuFont: {fileID: 11400000, guid: 2772efd40c7d5154da77ed776bd0cced, type: 2}
+  gameTitle: 'Acropolis: Arcana Courier'
+  levels:
+  - {fileID: 11400000, guid: c19676c03f40f0545b0aa33ed5c55ed4, type: 2}
+  - {fileID: 11400000, guid: cef57dd59a3c9d54eabe6e6ed0c7c2bf, type: 2}
+  - {fileID: 11400000, guid: 6d119b6ca63683c408e5c3fb19c62634, type: 2}
+  - {fileID: 11400000, guid: d27de3982d9b64a40b04f3e0e5cda316, type: 2}
   mainStageSceneName: MainGameScene
 --- !u!4 &1845639037
 Transform:

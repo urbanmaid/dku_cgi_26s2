@@ -10,20 +10,28 @@ namespace WitchCourier
         public AudioSource WhistleSource;
         public AudioClip WhistleClip;
 
-        private float progress = 0.42f;
+        [SerializeField, Range(0f, 1f)] private float initialProgress = 0.42f;
+
+        private double startedAt;
+        private float previousProgress;
         private bool whistledThisPass;
+
+        private void Awake()
+        {
+            startedAt = Time.timeAsDouble;
+            previousProgress = Mathf.Repeat(initialProgress, 1f);
+            transform.position = Vector3.Lerp(StartPoint, EndPoint, previousProgress);
+        }
 
         private void Update()
         {
             float dist = Vector3.Distance(StartPoint, EndPoint);
             if (dist < 0.1f) return;
 
-            progress += (Speed / dist) * Time.deltaTime;
-            if (progress >= 1f)
-            {
-                progress = 0f;
-                whistledThisPass = false;
-            }
+            double passes = initialProgress + (Time.timeAsDouble - startedAt) * (Speed / dist);
+            float progress = (float)(passes - System.Math.Floor(passes));
+            if (progress < previousProgress) whistledThisPass = false;
+            previousProgress = progress;
 
             transform.position = Vector3.Lerp(StartPoint, EndPoint, progress);
 

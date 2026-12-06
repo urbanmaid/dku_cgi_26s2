@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -12,12 +13,18 @@ namespace WitchCourier
     {
         [SerializeField] private Texture2D background;
         [SerializeField] private Texture2D selectionArrow;
+        [SerializeField] private TMP_FontAsset menuFont;
+        [SerializeField] private string gameTitle;
 
         private const float MenuScale = 1.8f;
         private static readonly Color PanelColor = new Color(0.10f, 0.065f, 0.16f, 0.96f);
         private static readonly Color TextColor = new Color(1f, 0.92f, 0.78f);
         private static readonly Color OutlineColor = new Color(0.40f, 0.23f, 0.59f);
+        private static readonly Color TitleGold = new Color32(250, 198, 59, 255);
+        private static readonly Color DarkPurple = new Color32(44, 17, 65, 255);
         private Font font;
+        private TMP_FontAsset fallbackFont;
+        private Material titleMenuMaterial;
         private EventSystem events;
         private RectTransform arrow;
         private Button hoveredButton;
@@ -47,8 +54,13 @@ namespace WitchCourier
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
-            font = Font.CreateDynamicFontFromOSFont(
-                new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Arial" }, 26);
+            if (menuFont == null)
+            {
+                font = Font.CreateDynamicFontFromOSFont(
+                    new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Arial" }, 26);
+                fallbackFont = TMP_FontAsset.CreateFontAsset(font);
+                menuFont = fallbackFont;
+            }
 
             var canvasObject = new GameObject("Menu Canvas", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -67,6 +79,15 @@ namespace WitchCourier
             var fit = backdrop.gameObject.AddComponent<AspectRatioFitter>();
             fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             fit.aspectRatio = background != null ? (float)background.width / background.height : 16f / 9f;
+
+            if (!string.IsNullOrWhiteSpace(gameTitle))
+            {
+                titleMenuMaterial = new Material(menuFont.material);
+                titleMenuMaterial.SetColor(ShaderUtilities.ID_OutlineColor, DarkPurple);
+                titleMenuMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.19f);
+                titleMenuMaterial.EnableKeyword("OUTLINE_ON");
+                BuildGameTitle(canvasObject.transform);
+            }
 
             var menu = CreateRect(canvasObject.transform, "Main Menu", Vector2.zero, new Vector2(48f, 60f), new Vector2(300f, 188f));
             menu.localScale = Vector3.one * MenuScale;
@@ -156,10 +177,10 @@ namespace WitchCourier
                 int index = i;
                 float y = contentHeight - 60f - i / 2 * rowHeight;
                 var button = AddButton(content, entries[i].Caption, y, 216f, i % 2 * 240f);
-                var label = button.GetComponentInChildren<Text>();
-                label.resizeTextForBestFit = true;
-                label.resizeTextMinSize = 12;
-                label.resizeTextMaxSize = label.fontSize;
+                var label = button.GetComponentInChildren<TMP_Text>();
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 12;
+                label.fontSizeMax = label.fontSize;
                 buttons[i] = button;
                 button.onClick.AddListener(() => SetSelection(index));
                 if (firstPlayable < 0 && entries[i].Start != null) firstPlayable = i;
@@ -227,7 +248,7 @@ namespace WitchCourier
             if (!IsAvailable(target)) target = defaultButton;
             if (arrow.parent == target.transform) return;
 
-            var label = target.GetComponentInChildren<Text>();
+            var label = target.GetComponentInChildren<TMP_Text>();
             float buttonWidth = ((RectTransform)target.transform).rect.width;
             arrow.SetParent(target.transform, false);
             arrow.anchoredPosition = new Vector2((buttonWidth - label.preferredWidth) * 0.5f - 5f, 0f);
@@ -251,6 +272,8 @@ namespace WitchCourier
 
         protected void OnDestroy()
         {
+            if (titleMenuMaterial != null) Destroy(titleMenuMaterial);
+            if (fallbackFont != null) Destroy(fallbackFont);
             if (font != null) Destroy(font);
         }
 
@@ -293,13 +316,13 @@ namespace WitchCourier
 
             image.color = Color.clear;
             image.canvasRenderer.cullTransparentMesh = false;
-            label.color = new Color(1f, 0.87f, 0.35f);
-            label.fontStyle = FontStyle.Bold;
+            label.color = titleMenuMaterial != null ? TitleGold : new Color(1f, 0.87f, 0.35f);
+            label.fontStyle = FontStyles.Bold;
             var shadow = label.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0.15f, 0.08f, 0.25f, 0.9f);
             shadow.effectDistance = new Vector2(2f, -3f);
             var outline = label.gameObject.AddComponent<Outline>();
-            outline.effectColor = OutlineColor;
+            outline.effectColor = titleMenuMaterial != null ? DarkPurple : OutlineColor;
             outline.effectDistance = new Vector2(1.25f, -1.25f);
             button.targetGraphic = label;
             var colors = button.colors;
@@ -326,17 +349,60 @@ namespace WitchCourier
             return button;
         }
 
-        private Text AddLabel(RectTransform parent, string caption, Vector2 position, Vector2 size)
+        private TMP_Text AddLabel(RectTransform parent, string caption, Vector2 position, Vector2 size)
         {
             var labelRect = CreateRect(parent, "Label", Vector2.zero, position, size);
-            var label = labelRect.gameObject.AddComponent<Text>();
-            label.font = font;
+            var label = labelRect.gameObject.AddComponent<TextMeshProUGUI>();
+            label.font = menuFont;
+            if (titleMenuMaterial != null) label.fontSharedMaterial = titleMenuMaterial;
+            label.extraPadding = titleMenuMaterial != null;
             label.fontSize = 26;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.color = TextColor;
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = titleMenuMaterial != null ? TitleGold : TextColor;
             label.raycastTarget = false;
             label.text = caption;
             return label;
+        }
+
+        private void BuildGameTitle(Transform canvas)
+        {
+            string[] lines = gameTitle.Split(new[] { ':' }, 2);
+            var heading = CreateRect(canvas, "Game Title", Vector2.up, new Vector2(63f, -46f), new Vector2(850f, 276f));
+            heading.pivot = Vector2.up;
+            heading.anchoredPosition = new Vector2(63f, -46f);
+
+            var title = AddLabel(heading, lines[0].Trim().ToUpperInvariant(), new Vector2(18f, 99f), new Vector2(814f, 126f));
+            title.fontSize = 132;
+            title.characterSpacing = 6f;
+            if (lines.Length == 2)
+            {
+                var sub = AddLabel(heading, lines[1].Trim().ToUpperInvariant(), new Vector2(38f, 14f), new Vector2(774f, 65f));
+                sub.fontSize = 51;
+                sub.characterSpacing = 13f;
+                AddRule(new Vector2(55f, 87f), new Vector2(795f, 87f), 2f);
+            }
+
+            AddRule(new Vector2(45f, 246f), new Vector2(355f, 246f), 2f);
+            AddRule(new Vector2(495f, 246f), new Vector2(805f, 246f), 2f);
+            AddRule(new Vector2(23f, 246f), new Vector2(44f, 256f), 2.5f);
+            AddRule(new Vector2(23f, 246f), new Vector2(44f, 236f), 2.5f);
+            AddRule(new Vector2(827f, 246f), new Vector2(806f, 256f), 2.5f);
+            AddRule(new Vector2(827f, 246f), new Vector2(806f, 236f), 2.5f);
+
+            var diamond = new[] { new Vector2(425f, 267f), new Vector2(446f, 246f), new Vector2(425f, 225f), new Vector2(404f, 246f) };
+            for (int i = 0; i < diamond.Length; i++) AddRule(diamond[i], diamond[(i + 1) % diamond.Length], 3f);
+
+            void AddRule(Vector2 from, Vector2 to, float thickness)
+            {
+                Vector2 direction = to - from;
+                var rule = CreateRect(heading, "Gold Ornament", Vector2.zero, (from + to) * 0.5f, new Vector2(direction.magnitude, thickness));
+                rule.pivot = Vector2.one * 0.5f;
+                rule.anchoredPosition = (from + to) * 0.5f;
+                rule.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
+                var ink = rule.gameObject.AddComponent<Image>();
+                ink.color = TitleGold;
+                ink.raycastTarget = false;
+            }
         }
 
         private static RectTransform CreateRect(Transform parent, string objectName, Vector2 anchor, Vector2 position, Vector2 size)

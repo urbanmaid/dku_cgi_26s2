@@ -1465,8 +1465,12 @@ MonoBehaviour:
   ArcaneGaleUpSpeed: 10.8
   CameraTransform: {fileID: 153894260}
   VisualRoot: {fileID: 1060277801}
+  broomPickupSpawn: {fileID: 0}
+  broomPickupEffect: {fileID: 0}
   waterVolumes:
   - {fileID: 1766950190}
+  guardVisionVolumes: []
+  respawnAtLevelStartWithoutCheckpoint: 0
 --- !u!4 &176440520
 Transform:
   m_ObjectHideFlags: 0
@@ -17942,6 +17946,7 @@ GameObject:
   - component: {fileID: 339034110}
   - component: {fileID: 339034114}
   - component: {fileID: 339034113}
+  - component: {fileID: 339034115}
   m_Layer: 0
   m_Name: WitchCourier_Systems
   m_TagString: Untagged
@@ -18062,6 +18067,20 @@ MonoBehaviour:
   GoalRadius: 4.2
   DistrictName: "\uD669\uD63C \uC6B4\uD558"
   FinalGoalName: "\uBD84\uC218 \uAD11\uC7A5 \uC6B0\uCCB4\uD1B5"
+  mailboxClickTarget: {fileID: 0}
+--- !u!114 &339034115
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 339034109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14c5899f2f37b8040949d9768088f492, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: WitchCourier.Runtime::WitchCourier.WitchDeliveryResults
+  menuScene: MenuScene
 --- !u!1 &340659961
 GameObject:
   m_ObjectHideFlags: 0
@@ -24506,6 +24525,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 1863117397}
   PillarBeam: {fileID: 878132182}
   CollectBurst: {fileID: 331341415}
+  useAsRespawnPoint: 1
 --- !u!135 &508426142
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -25145,6 +25165,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 1491592210}
   PillarBeam: {fileID: 1731195257}
   CollectBurst: {fileID: 764095734}
+  useAsRespawnPoint: 1
 --- !u!135 &571917238
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -25772,6 +25793,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 1514082485}
   PillarBeam: {fileID: 2123828868}
   CollectBurst: {fileID: 1536695054}
+  useAsRespawnPoint: 1
 --- !u!135 &606778882
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -36465,6 +36487,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 729516986}
   PillarBeam: {fileID: 340659961}
   CollectBurst: {fileID: 260370293}
+  useAsRespawnPoint: 1
 --- !u!135 &766220056
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -36671,6 +36694,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 386963182}
   PillarBeam: {fileID: 695699836}
   CollectBurst: {fileID: 785681571}
+  useAsRespawnPoint: 1
 --- !u!135 &778228772
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -70932,6 +70956,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 1519195230}
   PillarBeam: {fileID: 2112573740}
   CollectBurst: {fileID: 822298763}
+  useAsRespawnPoint: 1
 --- !u!135 &1282960269
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -94436,6 +94461,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 554119303}
   PillarBeam: {fileID: 1431715445}
   CollectBurst: {fileID: 1608545230}
+  useAsRespawnPoint: 1
 --- !u!135 &1789480429
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -99625,6 +99651,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 315274583}
   PillarBeam: {fileID: 1544911886}
   CollectBurst: {fileID: 338052601}
+  useAsRespawnPoint: 1
 --- !u!135 &1828861174
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -109952,6 +109979,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 1320811430}
   PillarBeam: {fileID: 965684961}
   CollectBurst: {fileID: 1161729612}
+  useAsRespawnPoint: 1
 --- !u!135 &1924813144
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -134900,6 +134928,7 @@ MonoBehaviour:
   VisualFloatingRoot: {fileID: 41272231}
   PillarBeam: {fileID: 611543269}
   CollectBurst: {fileID: 1369311723}
+  useAsRespawnPoint: 1
 --- !u!135 &2040087446
 SphereCollider:
   m_ObjectHideFlags: 0

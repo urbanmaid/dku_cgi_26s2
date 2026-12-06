@@ -432,7 +432,9 @@ namespace WitchCourier
                     activeTargetWorld = QuestManager.FinalGoalBeacon.position + Vector3.up * 2.0f;
                     float d = Vector3.Distance(Player.transform.position, QuestManager.FinalGoalBeacon.position);
                     if (questTargetText != null)
-                        questTargetText.text = $"{QuestManager.FinalGoalName} 배달 지점 · {d:F0}m";
+                        questTargetText.text = QuestManager.RequiresMailboxClick && QuestManager.IsAtDeliveryGoal
+                            ? "우편함을 향해 마우스 왼쪽 버튼으로 배달"
+                            : $"{QuestManager.FinalGoalName} 배달 지점 · {d:F0}m";
                 }
                 else
                 {

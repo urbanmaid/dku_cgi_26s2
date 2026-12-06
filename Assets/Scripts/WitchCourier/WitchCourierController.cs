@@ -60,6 +60,7 @@ namespace WitchCourier
         public Transform VisualRoot;
 
         [SerializeField] private Transform broomPickupSpawn;
+        [SerializeField] private GameObject broomPickupEffect;
 
         [Tooltip("Optional water volumes. Each trigger box's top is the water surface.")]
         [SerializeField] private BoxCollider[] waterVolumes = Array.Empty<BoxCollider>();
@@ -504,7 +505,17 @@ namespace WitchCourier
             }
 
             Vector3 prevPos = transform.position;
-            CollisionFlags flags = cc.Move(moveVec * dt);
+            Vector3 displacement = moveVec * dt;
+            if (IsOnBroom && displacement.y > 0f)
+            {
+                float remainingAltitude = Mathf.Max(0f, MaxFlightAltitude - prevPos.y);
+                if (displacement.y > remainingAltitude)
+                {
+                    displacement.y = remainingAltitude;
+                    vertVel = 0f;
+                }
+            }
+            CollisionFlags flags = cc.Move(displacement);
 
             if (IsOnBroom && !IsTouchingFloor(flags))
             {
@@ -566,6 +577,7 @@ namespace WitchCourier
                 broomPickup.name = "MagicBroomPivot";
                 broomPickup = null;
                 HasBroom = true;
+                if (broomPickupEffect != null) broomPickupEffect.SetActive(false);
                 var quest = FindAnyObjectByType<DeliveryQuestManager>();
                 if (quest != null) quest.ShowToast("빗자루 획득! F 키로 탑승할 수 있습니다.");
             }

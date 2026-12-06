@@ -29,6 +29,7 @@ namespace WitchCourier
         private void Update()
         {
             if (leaving || Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
+            if (!paused && Time.timeScale <= 0f) return;
 
             if (!paused) Pause();
             else if (settings.activeSelf) ShowSettings(false);
