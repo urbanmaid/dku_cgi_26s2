@@ -11,6 +11,7 @@ namespace WitchCourier
     public sealed class WitchPauseMenu : MonoBehaviour
     {
         [SerializeField] private string menuScene = "Menu_WitchCourier";
+        [SerializeField] private Sprite bgSprite;
         private GameObject overlay;
         private GameObject actions;
         private GameObject settings;
@@ -100,9 +101,9 @@ namespace WitchCourier
             scaler.referenceResolution = new Vector2(1600f, 900f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
-            var panel = NewRect(overlay.transform, "Purple Panel");
+            var panel = NewRect(overlay.transform, "Pause Panel");
             panel.sizeDelta = new Vector2(540f, 378f);
-            panel.gameObject.AddComponent<Image>().color = new Color(0.23f, 0.12f, 0.34f);
+            AddBackground(panel);
             actions = BuildPage(panel, "일시정지");
             resumeButton = AddButton(actions.transform, "게임으로 돌아가기", 44f);
             resumeButton.onClick.AddListener(Resume);
@@ -153,17 +154,26 @@ namespace WitchCourier
             var rect = NewRect(parent, caption);
             rect.anchoredPosition = new Vector2(x, y);
             rect.sizeDelta = new Vector2(width, 64f);
-            var image = rect.gameObject.AddComponent<Image>();
+            var image = AddBackground(rect);
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             var colors = button.colors;
-            colors.normalColor = new Color(0.33f, 0.20f, 0.46f);
-            colors.highlightedColor = new Color(0.47f, 0.30f, 0.61f);
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.2f, 1.15f, 1.05f);
             colors.selectedColor = colors.highlightedColor;
-            colors.pressedColor = new Color(0.55f, 0.37f, 0.67f);
+            colors.pressedColor = new Color(0.75f, 0.80f, 0.90f);
             button.colors = colors;
             AddLabel(rect, caption, Vector2.zero, rect.sizeDelta);
             return button;
+        }
+
+        private Image AddBackground(RectTransform rect)
+        {
+            var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = bgSprite;
+            image.type = bgSprite != null ? Image.Type.Sliced : Image.Type.Simple;
+            image.color = bgSprite != null ? Color.white : new Color(0.23f, 0.12f, 0.34f);
+            return image;
         }
 
         private Text AddLabel(Transform parent, string caption, Vector2 position, Vector2 size)

@@ -18039,6 +18039,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: WitchCourier.Runtime::WitchCourier.WitchPauseMenu
   menuScene: MenuScene
+  bgSprite: {fileID: 21300000, guid: d5f91b8995e840059d41f04939fb7ee6, type: 3}
 --- !u!114 &339034114
 MonoBehaviour:
   m_ObjectHideFlags: 0
