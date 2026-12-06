@@ -59,8 +59,15 @@ namespace WitchCourier
         public Transform CameraTransform;
         public Transform VisualRoot;
 
+        [SerializeField] private Transform broomPickupSpawn;
+
         [Tooltip("Optional water volumes. Each trigger box's top is the water surface.")]
         [SerializeField] private BoxCollider[] waterVolumes = Array.Empty<BoxCollider>();
+
+        [Tooltip("Guard vision triggers in encounter order, starting with guard 1.")]
+        [SerializeField] private MeshCollider[] guardVisionVolumes = Array.Empty<MeshCollider>();
+
+        [SerializeField] private bool respawnAtLevelStartWithoutCheckpoint;
 
         // Public Read-Only Gameplay State for Animator, Camera, Audio & HUD
         public WitchMoveState State { get; private set; } = WitchMoveState.Idle;
@@ -83,8 +90,16 @@ namespace WitchCourier
         public float TurnInputRate { get; private set; }
         public Vector3 SafeRespawnPoint
         {
-            get => checkpointPosition ?? lastGroundedPosition;
+            get => checkpointPosition ?? (respawnAtLevelStartWithoutCheckpoint ? spawnPosition : lastGroundedPosition);
             set => checkpointPosition = value;
+        }
+
+        internal bool TryActivateCheckpoint(int order, Vector3 position)
+        {
+            if (order <= activeCheckpointOrder) return false;
+            activeCheckpointOrder = order;
+            SafeRespawnPoint = position;
+            return true;
         }
 
         // Events for Audio, Animator & VFX
@@ -128,8 +143,13 @@ namespace WitchCourier
         private float defaultCenterY = 0.83f;
         private int solidWorldMask;
         private Vector3? checkpointPosition;
+        private int activeCheckpointOrder;
+        private bool hitRespawnHazard;
         private Vector3 lastGroundedPosition;
         private float lastGroundedYaw;
+        private Vector3 spawnPosition;
+        private float spawnYaw;
+        private readonly Collider[] guardVisionHits = new Collider[16];
         private Transform broomPickup;
         private Transform broomMountParent;
 
@@ -143,6 +163,11 @@ namespace WitchCourier
             broomMountParent = broomPickup.parent;
             broomPickup.SetParent(null);
             broomPickup.name = "Magic Broom Pickup";
+            if (broomPickupSpawn != null)
+            {
+                broomPickup.SetPositionAndRotation(broomPickupSpawn.position, broomPickupSpawn.rotation);
+                return;
+            }
             Physics.SyncTransforms();
             Vector3 position = transform.position + transform.forward * 3f + Vector3.up * 0.65f;
             foreach (Vector3 direction in new[] { transform.forward, transform.right, -transform.right, -transform.forward })
@@ -171,8 +196,8 @@ namespace WitchCourier
             defaultHeight = cc.height;
             defaultCenterY = cc.center.y;
             CurrentStamina = MaxStamina;
-            lastGroundedPosition = transform.position;
-            lastGroundedYaw = transform.eulerAngles.y;
+            spawnPosition = lastGroundedPosition = transform.position;
+            spawnYaw = lastGroundedYaw = transform.eulerAngles.y;
             prevYaw = transform.eulerAngles.y;
             solidWorldMask = ~LayerMask.GetMask("Ignore Raycast");
         }
@@ -190,6 +215,7 @@ namespace WitchCourier
             transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
             horizVel = Vector3.zero;
             vertVel = 0f;
+            Velocity = Vector3.zero;
             IsBroomGliding = false;
             IsBroomFlying = false;
             IsWallRunning = false;
@@ -499,6 +525,12 @@ namespace WitchCourier
                     horizVel = Vector3.Lerp(horizVel, actualHoriz, 0.65f);
             }
 
+            if (transform.position.y < -14f)
+            {
+                Respawn();
+                return;
+            }
+
             if (TryGetWaterHoverHeight(out float hoverHeight))
             {
                 if (!HasBroom || FlightSecondsRemaining <= 0f)
@@ -510,6 +542,22 @@ namespace WitchCourier
                 cc.Move(Vector3.up * (hoverHeight - transform.position.y));
                 vertVel = Mathf.Max(vertVel, 2f);
                 IsGrounded = false;
+            }
+
+            if (hitRespawnHazard)
+            {
+                Respawn();
+                return;
+            }
+
+            int detectingGuard = FindDetectingGuard();
+            if (detectingGuard != 0)
+            {
+                Respawn();
+
+                var quest = FindAnyObjectByType<DeliveryQuestManager>();
+                if (quest != null) quest.ShowToast($"병사 {detectingGuard}에게 발각됐습니다!");
+                return;
             }
 
             if (broomPickup != null && (broomPickup.position - transform.position - Vector3.up * 0.65f).sqrMagnitude <= 1.21f)
@@ -555,10 +603,8 @@ namespace WitchCourier
 
             UpdateState(walkHeld, sprintHeld);
 
-            // Safe respawn if ever falling off world bounds
-            if (transform.position.y < -14f)
-                Respawn();
-            else if (!checkpointPosition.HasValue && !IsOnBroom && jumpSuppressGroundTimer <= 0f && HasFloorBelow())
+            if (!respawnAtLevelStartWithoutCheckpoint && !checkpointPosition.HasValue && !IsOnBroom &&
+                jumpSuppressGroundTimer <= 0f && HasFloorBelow())
             {
                 lastGroundedPosition = transform.position;
                 lastGroundedYaw = transform.eulerAngles.y;
@@ -567,10 +613,54 @@ namespace WitchCourier
             wasGrounded = IsGrounded;
         }
 
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            hitRespawnHazard |= hit.collider.GetComponentInParent<RespawnHazard>() != null;
+        }
+
+        internal void RequestHazardRespawn() => hitRespawnHazard = true;
+
         private void Respawn()
         {
-            float yaw = checkpointPosition.HasValue ? 0f : lastGroundedYaw;
+            hitRespawnHazard = false;
+            float yaw = respawnAtLevelStartWithoutCheckpoint ? spawnYaw : lastGroundedYaw;
+            if (checkpointPosition.HasValue) yaw = 0f;
             TeleportTo(SafeRespawnPoint + Vector3.up * 0.4f, yaw);
+            jumpBufferTimer = 0f;
+            coyoteTimer = 0f;
+            wallRunGraceTimer = 0f;
+            windUpdraftBonus = 0f;
+            wasGrounded = false;
+            IsGrounded = false;
+            State = WitchMoveState.Fall;
+        }
+
+        private int FindDetectingGuard()
+        {
+            if (guardVisionVolumes.Length == 0) return 0;
+
+            Bounds bounds = cc.bounds;
+            float radius = Mathf.Max(bounds.extents.x, bounds.extents.z);
+            Vector3 halfSegment = Vector3.up * Mathf.Max(0f, bounds.extents.y - radius);
+            Vector3 bottom = bounds.center - halfSegment;
+            Vector3 top = bounds.center + halfSegment;
+            Collider[] hits = guardVisionHits;
+            int count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, hits,
+                Physics.AllLayers, QueryTriggerInteraction.Collide);
+            if (count == hits.Length)
+            {
+                hits = Physics.OverlapCapsule(bottom, top, radius, Physics.AllLayers, QueryTriggerInteraction.Collide);
+                count = hits.Length;
+            }
+
+            for (int i = 0; i < guardVisionVolumes.Length; i++)
+            {
+                MeshCollider volume = guardVisionVolumes[i];
+                if (volume != null && Array.IndexOf(hits, volume, 0, count) >= 0)
+                    return i + 1;
+            }
+
+            return 0;
         }
 
         private bool IsTouchingFloor(CollisionFlags flags) =>
