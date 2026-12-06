@@ -15585,13 +15585,13 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 54f1265b7e243624095ab74f810b77bc, type: 3}
   - {fileID: 8300000, guid: 4f7cb37f41d9d4d41beca6fc29b82387, type: 3}
   - {fileID: 8300000, guid: b0e68701d8d2d034482ab72726d4b3e5, type: 3}
-  JumpMagicClip: {fileID: 8300000, guid: ef968c474ab5e974986c7a5cac41f1e9, type: 3}
-  LandImpactClip: {fileID: 8300000, guid: 1fbf5a88ebc962f47b9dcbe7efc2da92, type: 3}
+  JumpMagicClip: {fileID: 8300000, guid: 089b205da7d918846a035d65525df67f, type: 3}
+  LandImpactClip: {fileID: 8300000, guid: bcd9733784ed98344a2209c4546a0eee, type: 3}
   SlideSteamClip: {fileID: 8300000, guid: 02e7503f7156cfe47bbb8071f13f6cfb, type: 3}
   WallRunLatchClip: {fileID: 8300000, guid: 4f7cb37f41d9d4d41beca6fc29b82387, type: 3}
-  DashWhooshClip: {fileID: 8300000, guid: ebb849ddfc1a3d2419eab0e5179d1d21, type: 3}
-  BroomMountClip: {fileID: 8300000, guid: 3ff96e740c304ce43a6b652324b82a9b, type: 3}
-  GaleBoostClip: {fileID: 8300000, guid: 3ff96e740c304ce43a6b652324b82a9b, type: 3}
+  DashWhooshClip: {fileID: 8300000, guid: ba68d1cf3df40ea45af79d7591e1b51a, type: 3}
+  BroomMountClip: {fileID: 8300000, guid: 5c576377524c9ab40a39de809e167992, type: 3}
+  GaleBoostClip: {fileID: 8300000, guid: 5c576377524c9ab40a39de809e167992, type: 3}
   ParcelHarpClip: {fileID: 8300000, guid: 6e2fa61e5ec26ba4190268f2892ab55e, type: 3}
   BigBenCheckpointClip: {fileID: 8300000, guid: 6e2fa61e5ec26ba4190268f2892ab55e, type: 3}
   GoalFanfareClip: {fileID: 8300000, guid: fa2948170162d0a4891d862aad124a35, type: 3}

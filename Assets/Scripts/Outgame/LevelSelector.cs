@@ -40,6 +40,8 @@ public class LevelSelector : WitchCourierMainMenu
 
             string number = $"{level.levelGroup}-{level.levelIndex}";
             string caption = string.IsNullOrWhiteSpace(level.levelName) ? number : $"{number}  {level.levelName}";
+            if (level.levelGroup == 0 && level.levelIndex == 0)
+                caption = level.levelName ?? string.Empty;
             bool playable = level.LevelPrefab != null || !string.IsNullOrWhiteSpace(level.SceneName);
             Action start = playable ? () => SelectLevel(level) : null;
             entries.Add((caption, start));
