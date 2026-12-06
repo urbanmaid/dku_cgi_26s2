@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CityCourier
@@ -36,6 +37,7 @@ namespace CityCourier
 
         AudioSource bgmSource;
         AudioSource sfxSource;
+        readonly List<AudioSource> sfxVoices = new List<AudioSource>();
         AudioSource wallRunSource;
         CourierStage boundStage;
         CourierMotor boundMotor;
@@ -80,7 +82,9 @@ namespace CityCourier
                 sfxSource.loop = false;
                 sfxSource.playOnAwake = false;
                 sfxSource.spatialBlend = 0f;
+                sfxSource.dopplerLevel = 0f;
                 sfxSource.volume = SfxVolume;
+                sfxVoices.Add(sfxSource);
             }
             if (wallRunSource == null)
             {
@@ -254,8 +258,20 @@ namespace CityCourier
         void PlaySfx(AudioClip clip, string tag, float volumeScale = 1f, float pitch = 1f)
         {
             if (clip == null || sfxSource == null) return;
-            sfxSource.pitch = pitch;
-            sfxSource.PlayOneShot(clip, Mathf.Clamp01(SfxVolume * volumeScale));
+            // Pitch belongs to the source, so never change a voice still playing another SFX.
+            AudioSource voice = sfxVoices.Find(source => !source.isPlaying);
+            if (voice == null)
+            {
+                voice = gameObject.AddComponent<AudioSource>();
+                voice.loop = false;
+                voice.playOnAwake = false;
+                voice.spatialBlend = 0f;
+                voice.dopplerLevel = 0f;
+                voice.volume = sfxSource.volume;
+                sfxVoices.Add(voice);
+            }
+            voice.pitch = pitch;
+            voice.PlayOneShot(clip, Mathf.Clamp01(SfxVolume * volumeScale));
             SfxPlayCount++;
             LastPlayedSfx = tag;
         }

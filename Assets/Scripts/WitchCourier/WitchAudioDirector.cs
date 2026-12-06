@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -61,6 +62,7 @@ namespace WitchCourier
 
         private AudioSource ambSource;
         private AudioSource sfxSource;
+        private readonly List<AudioSource> sfxVoices = new List<AudioSource>();
         private float bgmVolumeMultiplier;
 
         private AudioSource ActiveBgmSource => usingSourceA ? bgmSourceA : bgmSourceB;
@@ -72,6 +74,7 @@ namespace WitchCourier
             bgmSourceB = CreateFlatAudioSource(loop: true, volume: 0f);
             ambSource = CreateFlatAudioSource(loop: true, volume: AmbienceVolume);
             sfxSource = CreateFlatAudioSource(loop: false, volume: 0.90f);
+            sfxVoices.Add(sfxSource);
         }
 
         private AudioSource CreateFlatAudioSource(bool loop, float volume)
@@ -80,6 +83,7 @@ namespace WitchCourier
             src.loop = loop;
             src.volume = volume;
             src.spatialBlend = 0f;
+            src.dopplerLevel = 0f;
             src.playOnAwake = false;
             return src;
         }
@@ -97,7 +101,8 @@ namespace WitchCourier
             bgmVolumeMultiplier = WitchAudioSettings.ReadVolume(WitchAudioSettings.BgmKey);
             float sfxVolumeMultiplier = WitchAudioSettings.ReadVolume(WitchAudioSettings.SfxKey);
             ambSource.volume = AmbienceVolume * sfxVolumeMultiplier;
-            sfxSource.volume = 0.90f * sfxVolumeMultiplier;
+            foreach (var voice in sfxVoices)
+                voice.volume = 0.90f * sfxVolumeMultiplier;
             UpdateBgmMix();
         }
 
@@ -248,8 +253,15 @@ namespace WitchCourier
         private void PlaySfx(AudioClip clip, float volume, float pitch)
         {
             if (clip == null || sfxSource == null) return;
-            sfxSource.pitch = pitch;
-            sfxSource.PlayOneShot(clip, volume);
+            // Pitch belongs to the source, so never change a voice still playing another SFX.
+            AudioSource voice = sfxVoices.Find(source => !source.isPlaying);
+            if (voice == null)
+            {
+                voice = CreateFlatAudioSource(loop: false, volume: sfxSource.volume);
+                sfxVoices.Add(voice);
+            }
+            voice.pitch = pitch;
+            voice.PlayOneShot(clip, volume);
         }
     }
 }
