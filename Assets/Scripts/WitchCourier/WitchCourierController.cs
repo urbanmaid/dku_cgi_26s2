@@ -22,6 +22,8 @@ namespace WitchCourier
     [RequireComponent(typeof(CharacterController))]
     public sealed class WitchCourierController : MonoBehaviour
     {
+        public const float MaxFlightSeconds = 12f;
+
         [Header("Core Speeds (Genshin / WuWa Feel)")]
         public float WalkSpeed = 3.2f;
         public float RunSpeed = 6.8f;
@@ -57,6 +59,9 @@ namespace WitchCourier
         public Transform CameraTransform;
         public Transform VisualRoot;
 
+        [Tooltip("Optional water volumes. Each trigger box's top is the water surface.")]
+        [SerializeField] private BoxCollider[] waterVolumes = Array.Empty<BoxCollider>();
+
         // Public Read-Only Gameplay State for Animator, Camera, Audio & HUD
         public WitchMoveState State { get; private set; } = WitchMoveState.Idle;
         public float CurrentStamina { get; private set; }
@@ -69,6 +74,8 @@ namespace WitchCourier
         public bool IsBroomGliding { get; private set; }
         public bool IsBroomFlying { get; private set; }
         public bool IsOnBroom => IsBroomGliding || IsBroomFlying;
+        public bool HasBroom { get; private set; }
+        public float FlightSecondsRemaining { get; private set; } = MaxFlightSeconds;
         public bool IsWallRunning { get; private set; }
         public int WallRunSide { get; private set; } // -1 left wall, +1 right wall, 0 none
         public bool IsSliding => slideTimer > 0f;
@@ -116,6 +123,40 @@ namespace WitchCourier
         private float defaultHeight = 1.66f;
         private float defaultCenterY = 0.83f;
         private int solidWorldMask;
+        private Transform broomPickup;
+        private Transform broomMountParent;
+
+        private void Start()
+        {
+            if (HasBroom) return;
+            var driver = GetComponentInChildren<WitchAnimatorDriver>(true);
+            if (driver == null || driver.MagicBroomTransform == null) return;
+
+            broomPickup = driver.MagicBroomTransform;
+            broomMountParent = broomPickup.parent;
+            broomPickup.SetParent(null);
+            broomPickup.name = "Magic Broom Pickup";
+            Physics.SyncTransforms();
+            Vector3 position = transform.position + transform.forward * 3f + Vector3.up * 0.65f;
+            foreach (Vector3 direction in new[] { transform.forward, transform.right, -transform.right, -transform.forward })
+            {
+                Vector3 origin = transform.position + direction * 3f + Vector3.up * 1.2f;
+                if (!Physics.Raycast(origin, Vector3.down, out RaycastHit ground, 2.8f, solidWorldMask, QueryTriggerInteraction.Ignore) || ground.normal.y < 0.65f) continue;
+                Vector3 candidate = ground.point + Vector3.up * 0.65f;
+                if (Physics.CheckSphere(candidate, 0.4f, solidWorldMask, QueryTriggerInteraction.Ignore)) continue;
+                if (Physics.Linecast(transform.position + Vector3.up * 0.65f, candidate, solidWorldMask, QueryTriggerInteraction.Ignore)) continue;
+                position = candidate;
+                break;
+            }
+            broomPickup.SetPositionAndRotation(position, transform.rotation * Quaternion.Euler(0f, 25f, 0f));
+        }
+
+        public void EquipBroomAtSpawn() => HasBroom = true;
+
+        private void OnDestroy()
+        {
+            if (broomPickup != null) Destroy(broomPickup.gameObject);
+        }
 
         private void Awake()
         {
@@ -191,6 +232,7 @@ namespace WitchCourier
                     if (impact > 4.0f) OnLanded?.Invoke(impact);
                     if (IsBroomGliding) StopBroomGlide();
                 }
+                if (!IsOnBroom) FlightSecondsRemaining = MaxFlightSeconds;
                 coyoteTimer = 0.14f;
                 IsWallRunning = false;
                 WallRunSide = 0;
@@ -430,6 +472,12 @@ namespace WitchCourier
             Vector3 prevPos = transform.position;
             CollisionFlags flags = cc.Move(moveVec * dt);
 
+            if (IsOnBroom && !IsTouchingFloor(flags))
+            {
+                FlightSecondsRemaining = Mathf.Max(0f, FlightSecondsRemaining - Time.deltaTime);
+                if (FlightSecondsRemaining <= 0f) StopAllBroomModes();
+            }
+
             // Accurate collision reaction: never stick to ceilings or push into walls!
             if ((flags & CollisionFlags.Above) != 0 && vertVel > 0f)
             {
@@ -441,6 +489,29 @@ namespace WitchCourier
                 Vector3 actualHoriz = new Vector3(actualDelta.x, 0f, actualDelta.z);
                 if (actualHoriz.magnitude < horizVel.magnitude * 0.55f)
                     horizVel = Vector3.Lerp(horizVel, actualHoriz, 0.65f);
+            }
+
+            if (TryGetWaterHoverHeight(out float hoverHeight))
+            {
+                if (!HasBroom || FlightSecondsRemaining <= 0f)
+                {
+                    TeleportTo(SafeRespawnPoint + Vector3.up * 0.4f);
+                    return;
+                }
+                if (!IsBroomFlying) StartBroomFlight();
+                cc.Move(Vector3.up * (hoverHeight - transform.position.y));
+                vertVel = Mathf.Max(vertVel, 2f);
+                IsGrounded = false;
+            }
+
+            if (broomPickup != null && (broomPickup.position - transform.position - Vector3.up * 0.65f).sqrMagnitude <= 1.21f)
+            {
+                broomPickup.SetParent(broomMountParent, false);
+                broomPickup.name = "MagicBroomPivot";
+                broomPickup = null;
+                HasBroom = true;
+                var quest = FindAnyObjectByType<DeliveryQuestManager>();
+                if (quest != null) quest.ShowToast("빗자루 획득! F 키로 탑승할 수 있습니다.");
             }
 
             Velocity = new Vector3(horizVel.x, vertVel, horizVel.z);
@@ -474,16 +545,6 @@ namespace WitchCourier
                 stepDistanceAccum = 1.1f;
             }
 
-            // Magic Broom Automatic Water-Surface Rescue Hover: skims gracefully above the -3.25m Grand River & Canal!
-            if (transform.position.y < -2.45f)
-            {
-                if (!IsBroomFlying) StartBroomFlight();
-                float lift = (-2.45f - transform.position.y);
-                if (lift > 0.001f) cc.Move(Vector3.up * lift);
-                vertVel = Mathf.Max(vertVel, 2.0f);
-                IsGrounded = false;
-            }
-
             UpdateState(walkHeld, sprintHeld);
 
             // Safe respawn if ever falling off world bounds
@@ -495,8 +556,45 @@ namespace WitchCourier
             wasGrounded = IsGrounded;
         }
 
+        private bool IsTouchingFloor(CollisionFlags flags)
+        {
+            if ((flags & CollisionFlags.Below) != 0) return true;
+
+            Bounds bounds = cc.bounds;
+            Vector3 origin = new Vector3(bounds.center.x, bounds.min.y + 0.1f, bounds.center.z);
+            return Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 0.1f + cc.skinWidth,
+                solidWorldMask, QueryTriggerInteraction.Ignore) && hit.normal.y > 0.55f;
+        }
+
+        private bool TryGetWaterHoverHeight(out float hoverHeight)
+        {
+            Vector3 position = transform.position;
+            // Acropolis uses the original single-height rescue plane.
+            hoverHeight = -2.45f;
+            if (waterVolumes.Length == 0) return position.y < hoverHeight;
+
+            foreach (var volume in waterVolumes)
+            {
+                if (volume == null || !volume.enabled || !volume.gameObject.activeInHierarchy) continue;
+
+                Bounds bounds = volume.bounds;
+                float surface = bounds.max.y;
+                float clearance = surface + 0.8f;
+                float contactHeight = IsBroomFlying ? clearance : surface;
+                if (position.x < bounds.min.x || position.x > bounds.max.x ||
+                    position.z < bounds.min.z || position.z > bounds.max.z ||
+                    position.y < bounds.min.y || position.y >= contactHeight) continue;
+
+                hoverHeight = clearance;
+                return true;
+            }
+
+            return false;
+        }
+
         public void StartBroomFlight()
         {
+            if (!HasBroom || FlightSecondsRemaining <= 0f) return;
             bool wasOnBroom = IsOnBroom;
             IsBroomFlying = true;
             IsBroomGliding = false;
@@ -519,6 +617,7 @@ namespace WitchCourier
 
         private void StartBroomGlide()
         {
+            if (!HasBroom || FlightSecondsRemaining <= 0f) return;
             IsBroomGliding = true;
             IsBroomFlying = false;
             vertVel = Mathf.Clamp(vertVel, -1.2f, 2.5f);

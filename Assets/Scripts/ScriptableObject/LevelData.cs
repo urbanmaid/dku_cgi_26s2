@@ -9,4 +9,7 @@ public class LevelData : ScriptableObject
 
     [Header("Loaded in Main Stage")]
     public GameObject LevelPrefab;
+
+    [Tooltip("For levels that provide their own scene instead of a stage prefab.")]
+    public string SceneName;
 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using WitchCourier;
 
 public sealed class LevelStageLoader : MonoBehaviour
 {
@@ -32,5 +33,14 @@ public sealed class LevelStageLoader : MonoBehaviour
         LevelInstance.transform.localRotation = Quaternion.identity;
         LevelInstance.SetActive(true);
         LoadedLevel = level;
+
+        if (level.levelGroup == 0 && level.levelIndex == 0)
+        {
+            foreach (GameObject root in gameObject.scene.GetRootGameObjects())
+            {
+                foreach (var witch in root.GetComponentsInChildren<WitchCourierController>(true))
+                    witch.EquipBroomAtSpawn();
+            }
+        }
     }
 }

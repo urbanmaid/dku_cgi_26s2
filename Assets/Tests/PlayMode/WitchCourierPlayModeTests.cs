@@ -63,6 +63,17 @@ namespace CityCourier.Tests
             Assert.IsFalse(tram.BellClip.name.Contains("_DP_"), "Old Tram WAV still wired!");
 
             player.UseTestOverride = true;
+            Assert.IsFalse(player.HasBroom);
+            player.StartBroomFlight();
+            Assert.IsFalse(player.IsBroomFlying, "Flight requires the broom pickup.");
+            Vector3 spawnPosition = player.transform.position;
+            float spawnYaw = player.transform.eulerAngles.y;
+            Assert.IsNull(driver.MagicBroomTransform.parent, "The pickup should be separate from the player.");
+            player.TeleportTo(driver.MagicBroomTransform.position - Vector3.up * 0.65f);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(player.HasBroom);
+            player.TeleportTo(spawnPosition, spawnYaw);
 
             // =========================================================================
             // 1. STRICT IDLE GROUND-LOCK TEST

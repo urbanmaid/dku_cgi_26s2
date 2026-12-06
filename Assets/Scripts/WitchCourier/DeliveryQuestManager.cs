@@ -9,13 +9,15 @@ namespace WitchCourier
         public DeliveryParcel[] Parcels;
         public Transform FinalGoalBeacon;
         public float GoalRadius = 4.2f;
+        public string DistrictName = "아크로폴리스";
+        public string FinalGoalName = "중앙 광장 분수대";
 
         public int CollectedCount { get; private set; }
         public int TotalCount => Parcels != null ? Parcels.Length : 0;
         public bool AllParcelsCollected => TotalCount > 0 && CollectedCount >= TotalCount;
         public bool MissionCompleted { get; private set; }
         public float ElapsedSeconds { get; private set; }
-        public string LatestToast { get; private set; } = "아크로폴리스 야간 특급 배달 시작! 빛나는 황금 우편물을 수거하세요.";
+        public string LatestToast { get; private set; }
         public float ToastTimer { get; private set; } = 5.5f;
 
         public event Action<DeliveryParcel, int, int> OnParcelPickedUp;
@@ -23,6 +25,7 @@ namespace WitchCourier
 
         private void Start()
         {
+            ShowToast($"{DistrictName} 야간 특급 배달 시작! 빛나는 황금 우편물을 수거하세요.", 5.5f);
             if (Parcels == null) return;
             foreach (var p in Parcels)
             {
@@ -78,7 +81,7 @@ namespace WitchCourier
             if (AllParcelsCollected)
             {
                 if (FinalGoalBeacon != null) FinalGoalBeacon.gameObject.SetActive(true);
-                ShowToast($"모든 우편물({CollectedCount}/{TotalCount}) 수거 완료! 중앙 광장 분수대 배달 지점으로 귀환하세요!", 6f);
+                ShowToast($"모든 우편물({CollectedCount}/{TotalCount}) 수거 완료! {FinalGoalName} 배달 지점으로 이동하세요!", 6f);
             }
             else
             {

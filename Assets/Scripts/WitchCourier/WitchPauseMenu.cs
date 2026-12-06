@@ -10,7 +10,7 @@ namespace WitchCourier
     [DefaultExecutionOrder(-100)]
     public sealed class WitchPauseMenu : MonoBehaviour
     {
-        private const string MenuScene = "Menu_WitchCourier";
+        [SerializeField] private string menuScene = "Menu_WitchCourier";
         private GameObject overlay;
         private GameObject actions;
         private GameObject settings;
@@ -23,6 +23,8 @@ namespace WitchCourier
         private float previousTimeScale;
         private CursorLockMode previousLock;
         private bool previousCursorVisibility;
+
+        public bool IsPaused => paused;
 
         private void Update()
         {
@@ -71,7 +73,7 @@ namespace WitchCourier
         {
             if (leaving) return;
             leaving = true;
-            SceneManager.LoadSceneAsync(MenuScene);
+            SceneManager.LoadSceneAsync(menuScene);
         }
 
         private void ShowSettings(bool show)

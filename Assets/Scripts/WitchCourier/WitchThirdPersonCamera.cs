@@ -25,6 +25,7 @@ namespace WitchCourier
         public float WallRunRollDeg = 5.0f;
 
         private Camera cam;
+        private WitchPauseMenu pauseMenu;
         private float yaw;
         private float pitch = 13f;
         private float currentRoll;
@@ -65,6 +66,7 @@ namespace WitchCourier
         private void Awake()
         {
             cam = GetComponent<Camera>();
+            pauseMenu = FindAnyObjectByType<WitchPauseMenu>();
             solidMask = ~LayerMask.GetMask("Ignore Raycast");
         }
 
@@ -90,13 +92,14 @@ namespace WitchCourier
 
         private void LateUpdate()
         {
-            if (Target == null) return;
+            if (Target == null || (pauseMenu != null && pauseMenu.IsPaused)) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (!initialized) SnapImmediate();
 
             var kb = Keyboard.current;
             var mouse = Mouse.current;
-            if (!Target.UseTestOverride && kb != null && (kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
+            if (!Target.UseTestOverride && kb != null &&
+                (kb.tabKey.wasPressedThisFrame || (pauseMenu == null && kb.escapeKey.wasPressedThisFrame)))
             {
                 bool unlocking = Cursor.lockState == CursorLockMode.Locked;
                 Cursor.lockState = unlocking ? CursorLockMode.None : CursorLockMode.Locked;

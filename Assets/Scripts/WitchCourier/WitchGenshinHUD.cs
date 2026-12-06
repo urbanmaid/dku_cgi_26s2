@@ -40,6 +40,7 @@ namespace WitchCourier
         private Image dashRadialCd;
         private Text dashCenterText;
         private Image broomRingGlow;
+        private Image broomFlightGauge;
         private Text broomCenterText;
 
         // Compass & 3D screen-space waypoint
@@ -152,6 +153,7 @@ namespace WitchCourier
             var qPanel = CreateGlassPanel(canvasObj.transform, "QuestTracker", new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(28, -22), new Vector2(400, 118));
             qPanel.pivot = new Vector2(0f, 1f);
+            qPanel.gameObject.SetActive(QuestManager != null);
 
             // Vertical champagne-gold luminous accent bar
             var accentRt = CreateRect(qPanel, "AccentBar", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14, 0), new Vector2(4, 82));
@@ -166,7 +168,8 @@ namespace WitchCourier
             qIconImg.sprite = sprDiamond;
             qIconImg.color = ColGoldBright;
 
-            questTitleText = CreateText(qPanel, "QuestTitle", "아크로폴리스 야간 특급 배달", 19, FontStyle.Bold, ColChampagne,
+            string questTitle = QuestManager != null ? $"{QuestManager.DistrictName} 야간 특급 배달" : "야간 특급 배달";
+            questTitleText = CreateText(qPanel, "QuestTitle", questTitle, 19, FontStyle.Bold, ColChampagne,
                 TextAnchor.MiddleLeft, new Vector2(48, -14), new Vector2(260, 26), new Vector2(0f, 1f));
             questCountText = CreateText(qPanel, "QuestCount", "0 / 10", 17, FontStyle.Bold, ColArcaneCyan,
                 TextAnchor.MiddleRight, new Vector2(-18, -14), new Vector2(88, 26), new Vector2(1f, 1f));
@@ -262,7 +265,7 @@ namespace WitchCourier
             hintPanel.pivot = new Vector2(0.5f, 0f);
             hintPanel.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.78f);
             CreateText(hintPanel, "HintText",
-                "[WASD] 이동   ·   [F] 빗자루 비행 (Space 상승 / Ctrl 하강)   ·   [Shift/우클릭] 대시   ·   [M] BGM   ·   [H] 안내 숨김",
+                "[WASD] 이동   ·   빗자루에 다가가 획득 → [F] 탑승 (Space 상승 / Ctrl 하강)   ·   [Shift/우클릭] 대시   ·   [H] 안내 숨김",
                 14, FontStyle.Normal, ColSoftWhite, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(920, 26), new Vector2(0.5f, 0.5f));
             controlsHintBar = hintPanel.gameObject;
 
@@ -274,7 +277,7 @@ namespace WitchCourier
             skillRow.pivot = new Vector2(1f, 0f);
 
             CreateCircularSkillMedallion(skillRow, "Medallion_Dash", new Vector2(-108, 10), "SHIFT", "아케인 대시", out dashRadialCd, out dashCenterText, out _);
-            CreateCircularSkillMedallion(skillRow, "Medallion_Broom", new Vector2(0, 10), "F", "빗자루 비행", out _, out broomCenterText, out broomRingGlow);
+            CreateCircularSkillMedallion(skillRow, "Medallion_Broom", new Vector2(0, 10), "F", "빗자루 비행", out broomFlightGauge, out broomCenterText, out broomRingGlow);
         }
 
         private void CreateCircularSkillMedallion(Transform parent, string name, Vector2 pos, string keyCap, string label,
@@ -395,8 +398,11 @@ namespace WitchCourier
             }
             if (broomCenterText != null)
             {
-                broomCenterText.text = Player.IsBroomFlying ? "FLYING" : (Player.IsBroomGliding ? "GLIDE" : "MOUNT");
+                float remaining = Player.FlightSecondsRemaining;
+                broomCenterText.text = Player.HasBroom ? $"{remaining:F1}s" : "획득 필요";
                 broomCenterText.color = Player.IsOnBroom ? ColArcaneCyan : ColChampagne;
+                broomFlightGauge.fillAmount = Player.HasBroom ? remaining / WitchCourierController.MaxFlightSeconds : 0f;
+                broomFlightGauge.color = remaining < 3f ? new Color(1f, 0.38f, 0.2f, 0.35f) : new Color(0.2f, 0.72f, 1f, 0.35f);
             }
             if (broomRingGlow != null)
             {
@@ -416,14 +422,14 @@ namespace WitchCourier
                 {
                     if (questTitleText != null) questTitleText.text = "야간 특급 배달 완료!";
                     if (questTargetText != null)
-                        questTargetText.text = $"완료 기록 {QuestManager.ElapsedSeconds:F1}s · 자유롭게 아크로폴리스를 비행하세요";
+                        questTargetText.text = $"완료 기록 {QuestManager.ElapsedSeconds:F1}s · 자유롭게 비행하세요";
                 }
                 else if (QuestManager.AllParcelsCollected && QuestManager.FinalGoalBeacon != null)
                 {
                     activeTargetWorld = QuestManager.FinalGoalBeacon.position + Vector3.up * 2.0f;
                     float d = Vector3.Distance(Player.transform.position, QuestManager.FinalGoalBeacon.position);
                     if (questTargetText != null)
-                        questTargetText.text = $"성채 분수대 광장 최종 배달 지점 · {d:F0}m";
+                        questTargetText.text = $"{QuestManager.FinalGoalName} 배달 지점 · {d:F0}m";
                 }
                 else
                 {

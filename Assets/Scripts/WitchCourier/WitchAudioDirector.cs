@@ -61,6 +61,7 @@ namespace WitchCourier
 
         private AudioSource ambSource;
         private AudioSource sfxSource;
+        private float bgmVolumeMultiplier;
 
         private AudioSource ActiveBgmSource => usingSourceA ? bgmSourceA : bgmSourceB;
         private AudioSource FadingBgmSource => usingSourceA ? bgmSourceB : bgmSourceA;
@@ -83,6 +84,23 @@ namespace WitchCourier
             return src;
         }
 
+        private void OnEnable()
+        {
+            WitchAudioSettings.VolumeChanged += ApplyVolumeSettings;
+            ApplyVolumeSettings();
+        }
+
+        private void OnDisable() => WitchAudioSettings.VolumeChanged -= ApplyVolumeSettings;
+
+        private void ApplyVolumeSettings()
+        {
+            bgmVolumeMultiplier = WitchAudioSettings.ReadVolume(WitchAudioSettings.BgmKey);
+            float sfxVolumeMultiplier = WitchAudioSettings.ReadVolume(WitchAudioSettings.SfxKey);
+            ambSource.volume = AmbienceVolume * sfxVolumeMultiplier;
+            sfxSource.volume = 0.90f * sfxVolumeMultiplier;
+            UpdateBgmMix();
+        }
+
         private void Start()
         {
             if (BgmTracks != null && BgmTracks.Length > 0 && BgmTracks[0] != null)
@@ -90,14 +108,12 @@ namespace WitchCourier
                 CurrentTrackIndex = 0;
                 preferredTownTrackIndex = 0;
                 bgmSourceA.clip = BgmTracks[0];
-                bgmSourceA.volume = BgmMaxVolume;
                 bgmSourceA.Play();
             }
 
             if (RainAmbienceLoop != null)
             {
                 ambSource.clip = RainAmbienceLoop;
-                ambSource.volume = AmbienceVolume;
                 ambSource.Play();
             }
 
@@ -173,13 +189,18 @@ namespace WitchCourier
 
             float dur = Mathf.Max(0.15f, CrossfadeDuration);
             crossfadeTimer = Mathf.Min(1f, crossfadeTimer + Time.unscaledDeltaTime / dur);
-            // Smooth equal-power crossfade curve
-            float t = crossfadeTimer * crossfadeTimer * (3f - 2f * crossfadeTimer);
-            ActiveBgmSource.volume = Mathf.Lerp(0f, BgmMaxVolume, t);
-            FadingBgmSource.volume = Mathf.Lerp(BgmMaxVolume, 0f, t);
+            UpdateBgmMix();
 
             if (crossfadeTimer >= 1f && FadingBgmSource.isPlaying)
                 FadingBgmSource.Stop();
+        }
+
+        private void UpdateBgmMix()
+        {
+            float t = crossfadeTimer * crossfadeTimer * (3f - 2f * crossfadeTimer);
+            float volume = BgmMaxVolume * bgmVolumeMultiplier;
+            ActiveBgmSource.volume = volume * t;
+            FadingBgmSource.volume = volume * (1f - t);
         }
 
         public void CycleBgmTrack()

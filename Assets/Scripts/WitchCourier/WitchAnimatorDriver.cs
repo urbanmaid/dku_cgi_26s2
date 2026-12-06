@@ -171,7 +171,7 @@ namespace WitchCourier
             // Smooth world-meter Magic Broom positioning (MagicBroomPivot has +Z = lantern front, -Z = straw tail):
             // On foot -> diagonally holstered behind back; On Broom -> positioned directly beneath her side-saddle hips
             // with the wooden shaft extending cleanly forward right into BOTH of her gripping hands!
-            if (MagicBroomTransform != null)
+            if (MagicBroomTransform != null && Controller.HasBroom)
             {
                 float gentleFloat = 0.020f * Mathf.Sin(hoverTime * 2.6f);
                 Vector3 backPos = new Vector3(-0.04f, 0.92f + gentleFloat, -0.25f);

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -6,7 +8,7 @@ using UnityEngine.UI;
 
 namespace WitchCourier
 {
-    public sealed class WitchCourierMainMenu : MonoBehaviour
+    public class WitchCourierMainMenu : MonoBehaviour
     {
         [SerializeField] private Texture2D background;
         [SerializeField] private Texture2D selectionArrow;
@@ -21,8 +23,25 @@ namespace WitchCourier
         private Button hoveredButton;
         private Button lastFocusedButton;
         private Button defaultButton;
+        private ScrollRect levelScroll;
+        private GameObject lastSelectedObject;
 
-        private void Start()
+        protected virtual IReadOnlyList<(string Caption, Action Start)> GetLevelEntries()
+        {
+            return new (string Caption, Action Start)[]
+            {
+                ("1-1", () =>
+                {
+                    events.gameObject.SetActive(false);
+                    SceneManager.LoadSceneAsync("WitchCourier_Acropolis");
+                }),
+                ("테스트 레벨 A", null),
+                ("테스트 레벨 B", null),
+                ("테스트 레벨 C", null)
+            };
+        }
+
+        protected void Start()
         {
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;
@@ -69,16 +88,6 @@ namespace WitchCourier
             levels.gameObject.AddComponent<Image>().color = new Color(PanelColor.r, PanelColor.g, PanelColor.b);
             AddLabel(levels, "레벨 선택", new Vector2(32f, 286f), new Vector2(456f, 60f));
 
-            Button[] levelButtons =
-            {
-                AddButton(levels, "1-1", 212f, 216f, 32f),
-                AddButton(levels, "테스트 레벨 A", 212f, 216f, 272f),
-                AddButton(levels, "테스트 레벨 B", 128f, 216f, 32f),
-                AddButton(levels, "테스트 레벨 C", 128f, 216f, 272f)
-            };
-            var closeLevels = AddButton(levels, "뒤로", 32f, 216f, 32f);
-            var startLevel = AddButton(levels, "시작", 32f, 216f, 272f);
-
             var bgmQuieter = AddVolumeRow(settings, "배경음악", WitchAudioSettings.BgmKey, 172f);
             AddVolumeRow(settings, "효과음 (SFX)", WitchAudioSettings.SfxKey, 96f);
 
@@ -98,7 +107,8 @@ namespace WitchCourier
                 marker.raycastTarget = false;
             }
             settings.gameObject.SetActive(false);
-            levels.gameObject.SetActive(false);
+            play.onClick.AddListener(() => settings.gameObject.SetActive(false));
+            WireLevelPanel(levels, play);
             openSettings.onClick.AddListener(() =>
             {
                 lastFocusedButton = openSettings;
@@ -111,49 +121,105 @@ namespace WitchCourier
                 settings.gameObject.SetActive(false);
                 events.SetSelectedGameObject(openSettings.gameObject);
             });
-            play.onClick.AddListener(() =>
-            {
-                lastFocusedButton = play;
-                settings.gameObject.SetActive(false);
-                levels.gameObject.SetActive(true);
-                SelectLevel(levelButtons, startLevel, 0);
-                events.SetSelectedGameObject(levelButtons[0].gameObject);
-            });
-            closeLevels.onClick.AddListener(() =>
-            {
-                levels.gameObject.SetActive(false);
-                events.SetSelectedGameObject(play.gameObject);
-            });
-            for (int i = 0; i < levelButtons.Length; i++)
-            {
-                int levelIndex = i;
-                levelButtons[i].onClick.AddListener(() => SelectLevel(levelButtons, startLevel, levelIndex));
-            }
-            startLevel.onClick.AddListener(() =>
-            {
-                eventObject.SetActive(false);
-                SceneManager.LoadSceneAsync("WitchCourier_Acropolis");
-            });
             quit.onClick.AddListener(Quit);
         }
 
-        private static void SelectLevel(Button[] levelButtons, Button startLevel, int selectedIndex)
+        private void WireLevelPanel(RectTransform panel, Button play)
         {
-            for (int i = 0; i < levelButtons.Length; i++)
+            const float listWidth = 456f;
+            const float listHeight = 144f;
+            const float rowHeight = 84f;
+            var entries = GetLevelEntries();
+            int rowCount = (entries.Count + 1) / 2;
+            float contentHeight = Mathf.Max(listHeight, rowCount * rowHeight - 24f);
+
+            var viewport = CreateRect(panel, "Level List", Vector2.zero,
+                new Vector2(32f, 128f), new Vector2(listWidth, listHeight));
+            viewport.gameObject.AddComponent<Image>().color = Color.clear;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var content = CreateRect(viewport, "Content", Vector2.up, Vector2.zero, new Vector2(listWidth, contentHeight));
+            content.pivot = Vector2.up;
+            levelScroll = viewport.gameObject.AddComponent<ScrollRect>();
+            levelScroll.viewport = viewport;
+            levelScroll.content = content;
+            levelScroll.horizontal = false;
+            levelScroll.movementType = ScrollRect.MovementType.Clamped;
+            levelScroll.scrollSensitivity = 32f;
+
+            var close = AddButton(panel, "뒤로", 32f, 216f, 32f);
+            var start = AddButton(panel, "시작", 32f, 216f, 272f);
+            var buttons = new Button[entries.Count];
+            int firstPlayable = -1;
+            int selectedIndex = -1;
+            for (int i = 0; i < entries.Count; i++)
             {
-                var colors = levelButtons[i].colors;
-                colors.normalColor = i == selectedIndex ? new Color(0.47f, 0.27f, 0.39f) : PanelColor;
-                levelButtons[i].colors = colors;
+                int index = i;
+                float y = contentHeight - 60f - i / 2 * rowHeight;
+                var button = AddButton(content, entries[i].Caption, y, 216f, i % 2 * 240f);
+                var label = button.GetComponentInChildren<Text>();
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 12;
+                label.resizeTextMaxSize = label.fontSize;
+                buttons[i] = button;
+                button.onClick.AddListener(() => SetSelection(index));
+                if (firstPlayable < 0 && entries[i].Start != null) firstPlayable = i;
             }
 
-            startLevel.interactable = selectedIndex == 0;
+            if (entries.Count == 0)
+                AddLabel(content, "선택할 수 있는 레벨이 없습니다", new Vector2(0f, 84f), new Vector2(listWidth, 60f));
+
+            play.onClick.AddListener(() =>
+            {
+                lastFocusedButton = play;
+                panel.gameObject.SetActive(true);
+                levelScroll.StopMovement();
+                content.anchoredPosition = Vector2.zero;
+                SetSelection(firstPlayable);
+                var focus = firstPlayable >= 0 ? buttons[firstPlayable] : close;
+                events.SetSelectedGameObject(focus.gameObject);
+                RevealFocusedLevel(focus.transform);
+            });
+            close.onClick.AddListener(() =>
+            {
+                panel.gameObject.SetActive(false);
+                events.SetSelectedGameObject(play.gameObject);
+            });
+            start.onClick.AddListener(() =>
+            {
+                if (selectedIndex >= 0) entries[selectedIndex].Start?.Invoke();
+            });
+            panel.gameObject.SetActive(false);
+
+            void SetSelection(int index)
+            {
+                if (selectedIndex >= 0) SetLevelHighlight(buttons[selectedIndex], false);
+                selectedIndex = index;
+                if (selectedIndex >= 0) SetLevelHighlight(buttons[selectedIndex], true);
+                start.interactable = selectedIndex >= 0 && entries[selectedIndex].Start != null;
+            }
         }
 
-        private void LateUpdate()
+        private static void SetLevelHighlight(Button button, bool selected)
         {
-            if (arrow == null || events == null) return;
+            var colors = button.colors;
+            colors.normalColor = selected ? new Color(0.47f, 0.27f, 0.39f) : PanelColor;
+            button.colors = colors;
+        }
 
-            var focused = events.currentSelectedGameObject?.GetComponent<Button>();
+        protected void LateUpdate()
+        {
+            if (events == null) return;
+
+            var selection = events.currentSelectedGameObject;
+            if (selection != lastSelectedObject)
+            {
+                lastSelectedObject = selection;
+                if (selection != null) RevealFocusedLevel(selection.transform);
+            }
+
+            if (arrow == null) return;
+
+            var focused = selection?.GetComponent<Button>();
             if (IsAvailable(focused) && focused.transform.parent == defaultButton.transform.parent)
                 lastFocusedButton = focused;
 
@@ -167,9 +233,23 @@ namespace WitchCourier
             arrow.anchoredPosition = new Vector2((buttonWidth - label.preferredWidth) * 0.5f - 5f, 0f);
         }
 
+        private void RevealFocusedLevel(Transform selection)
+        {
+            var content = levelScroll.content;
+            if (selection.parent != content) return;
+
+            var viewport = levelScroll.viewport;
+            var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(viewport, selection);
+            var position = content.anchoredPosition;
+            if (bounds.max.y > viewport.rect.yMax) position.y -= bounds.max.y - viewport.rect.yMax;
+            else if (bounds.min.y < viewport.rect.yMin) position.y += viewport.rect.yMin - bounds.min.y;
+            position.y = Mathf.Clamp(position.y, 0f, content.rect.height - viewport.rect.height);
+            content.anchoredPosition = position;
+        }
+
         private static bool IsAvailable(Button button) => button != null && button.isActiveAndEnabled && button.interactable;
 
-        private void OnDestroy()
+        protected void OnDestroy()
         {
             if (font != null) Destroy(font);
         }
