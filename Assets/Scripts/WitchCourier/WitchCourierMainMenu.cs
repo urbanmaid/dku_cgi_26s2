@@ -15,12 +15,14 @@ namespace WitchCourier
         [SerializeField] private Texture2D selectionArrow;
         [SerializeField] private TMP_FontAsset menuFont;
         [SerializeField] private string gameTitle;
+        [SerializeField] private AudioSource backgroundMusic;
 
         private const float MenuScale = 1.8f;
         private static readonly Color PanelColor = new Color(0.10f, 0.065f, 0.16f, 0.96f);
         private static readonly Color TextColor = new Color(1f, 0.92f, 0.78f);
         private static readonly Color OutlineColor = new Color(0.40f, 0.23f, 0.59f);
         private static readonly Color TitleGold = new Color32(250, 198, 59, 255);
+        private static readonly Color MainButtonTextColor = new Color32(186, 167, 208, 255);
         private static readonly Color DarkPurple = new Color32(44, 17, 65, 255);
         private Font font;
         private TMP_FontAsset fallbackFont;
@@ -53,6 +55,12 @@ namespace WitchCourier
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+
+            if (backgroundMusic != null)
+            {
+                RefreshMusicVolume();
+                backgroundMusic.Play();
+            }
 
             if (menuFont == null)
             {
@@ -270,6 +278,16 @@ namespace WitchCourier
 
         private static bool IsAvailable(Button button) => button != null && button.isActiveAndEnabled && button.interactable;
 
+        private void OnEnable() => WitchAudioSettings.VolumeChanged += RefreshMusicVolume;
+
+        private void OnDisable() => WitchAudioSettings.VolumeChanged -= RefreshMusicVolume;
+
+        private void RefreshMusicVolume()
+        {
+            if (backgroundMusic != null)
+                backgroundMusic.volume = 0.44f * WitchAudioSettings.ReadVolume(WitchAudioSettings.BgmKey);
+        }
+
         protected void OnDestroy()
         {
             if (titleMenuMaterial != null) Destroy(titleMenuMaterial);
@@ -316,7 +334,7 @@ namespace WitchCourier
 
             image.color = Color.clear;
             image.canvasRenderer.cullTransparentMesh = false;
-            label.color = titleMenuMaterial != null ? TitleGold : new Color(1f, 0.87f, 0.35f);
+            label.color = titleMenuMaterial != null ? MainButtonTextColor : new Color(1f, 0.87f, 0.35f);
             label.fontStyle = FontStyles.Bold;
             var shadow = label.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0.15f, 0.08f, 0.25f, 0.9f);
@@ -355,7 +373,6 @@ namespace WitchCourier
             var label = labelRect.gameObject.AddComponent<TextMeshProUGUI>();
             label.font = menuFont;
             if (titleMenuMaterial != null) label.fontSharedMaterial = titleMenuMaterial;
-            label.extraPadding = titleMenuMaterial != null;
             label.fontSize = 26;
             label.alignment = TextAlignmentOptions.Center;
             label.color = titleMenuMaterial != null ? TitleGold : TextColor;
