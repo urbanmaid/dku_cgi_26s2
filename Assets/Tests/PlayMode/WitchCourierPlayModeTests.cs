@@ -447,6 +447,34 @@ namespace CityCourier.Tests
             Object.Destroy(testUnnamedPole);
             Debug.Log("[PlayModeTest] Streetlight & Thin-Pole Wall-Run Rejection Verified!");
 
+            // 1C. MODULAR MULTI-TILE BUILDING TEST (0.5m tall x 0.9m wide stacked blocks like CityHall/Gothic!)
+            var modularRoot = new GameObject("ModularCityBuilding_Test");
+            modularRoot.transform.position = new Vector3(-35f, 0f, 45f);
+            for (int row = 0; row < 6; row++)
+            {
+                for (int col = 0; col < 5; col++)
+                {
+                    var tile = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    tile.name = $"SM_DP_Basis_S_{row}_{col}";
+                    tile.transform.SetParent(modularRoot.transform, false);
+                    tile.transform.localPosition = new Vector3(col * 0.92f, 0.25f + row * 0.52f, (col % 2 == 0) ? 0f : 0.14f);
+                    tile.transform.localScale = new Vector3(0.90f, 0.50f, 0.50f);
+                }
+            }
+            player.TeleportTo(new Vector3(-34.5f, 1.55f, 44.15f), 90f);
+            camCtrl.SetLook(90f, 10f, 4.0f);
+            player.TestMoveInput = new Vector2(0f, 1f);
+            player.TestSprint = false;
+            bool modularWallRun = false;
+            for (int k = 0; k < 18; k++)
+            {
+                yield return new WaitForFixedUpdate();
+                if (player.IsWallRunning) modularWallRun = true;
+            }
+            Object.Destroy(modularRoot);
+            Assert.IsTrue(modularWallRun, "Victoria MUST be able to wall-run on modular multi-tile buildings with brick relief!");
+            Debug.Log("[PlayModeTest] Modular Multi-Tile Building Wall-Run Verified!");
+
             // 2. CUTE GIRLISH UPPER-BODY + HERO LOWER-BODY AERIAL FALL POSE TEST!
             player.TeleportTo(new Vector3(-12f, 19.0f, 62f), 0f);
             player.TestMoveInput = Vector2.zero;

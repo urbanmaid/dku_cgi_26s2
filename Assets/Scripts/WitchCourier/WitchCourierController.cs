@@ -413,9 +413,8 @@ namespace WitchCourier
 
             // SPIDER-MAN / MARIO SIDEWAYS WALL-RUNNING (tilted 32 deg sideways, running fast along walls!)
             bool canWallRun = !IsGrounded && !IsOnBroom && !IsSliding && wallRunGraceTimer <= 0f
-                              && wallRunDuration < 2.4f && vertVel > -14.0f
-                              && (moveIn.y > 0.10f || wishDir.sqrMagnitude > 0.15f)
-                              && (IsWallRunning || horizVel.magnitude > 2.2f);
+                              && wallRunDuration < 2.4f && vertVel > -15.0f
+                              && (moveIn.sqrMagnitude > 0.04f || wishDir.sqrMagnitude > 0.05f);
             if (canWallRun)
             {
                 DetectWallRun(wishDir);
@@ -813,9 +812,15 @@ namespace WitchCourier
         private static readonly string[] NonRunnableWallTokens =
         {
             "lamp", "lantern", "streetlamp", "tree", "trunk", "bollard", "bench",
-            "postbox", "shopsign", "sign_", "handcart", "stall", "broom_rack",
-            "fountain", "fence", "guardrail", "railing", "barricade", "thorn",
-            "rose", "guard", "watchman", "automaton", "chimney", "pipe", "pole"
+            "postbox", "shopsign", "sign_", "handcart", "broom_rack",
+            "fence", "guardrail", "railing", "barricade", "thorn",
+            "rose", "townguard", "clockworkguard", "watchman", "automaton", "pole"
+        };
+
+        private static readonly string[] AlwaysRunnableWallTokens =
+        {
+            "house", "building", "cityhall", "factory",
+            "clocktower", "viaduct", "retainingwall", "stonewall", "railwall", "walls"
         };
 
         private bool IsExcludedWallProp(Collider col)
@@ -824,39 +829,60 @@ namespace WitchCourier
             if (col.GetComponentInParent<RespawnHazard>() != null) return true;
 
             Transform cur = col.transform;
-            for (int depth = 0; depth < 4 && cur != null; depth++)
+            for (int depth = 0; depth < 3 && cur != null; depth++)
             {
                 string n = cur.name.ToLowerInvariant();
+                // Explicit streetlights, lanterns, fences, trees & thin street props always win
                 for (int i = 0; i < NonRunnableWallTokens.Length; i++)
                 {
                     if (n.Contains(NonRunnableWallTokens[i]))
                         return true;
+                }
+
+                // Stop walking up once we hit a confirmed building or wall root
+                for (int w = 0; w < AlwaysRunnableWallTokens.Length; w++)
+                {
+                    if (n.Contains(AlwaysRunnableWallTokens[w]))
+                        return false;
                 }
                 cur = cur.parent;
             }
             return false;
         }
 
-        private bool ProbeFlatWallOffset(Vector3 basePoint, Vector3 flatNormal, Vector3 tangent, float tangentOffset)
+        private bool ProbeWallContinuityAt(Vector3 basePoint, Vector3 flatNormal, Vector3 tangent, float tangentOffset)
         {
-            Vector3 probeOrigin = basePoint + flatNormal * 0.45f + tangent * tangentOffset;
-            if (!Physics.Raycast(probeOrigin, -flatNormal, out RaycastHit h, 0.80f, solidWorldMask, QueryTriggerInteraction.Ignore))
+            // Cast from 0.70m off the hit surface inward 1.45m so recessed windows/doorways & brick trim still register!
+            Vector3 probeOrigin = basePoint + flatNormal * 0.70f + tangent * tangentOffset;
+            if (!Physics.Raycast(probeOrigin, -flatNormal, out RaycastHit h, 1.45f, solidWorldMask, QueryTriggerInteraction.Ignore))
                 return false;
-            if (Mathf.Abs(h.normal.y) >= 0.25f || IsExcludedWallProp(h.collider))
+            if (Mathf.Abs(h.normal.y) >= 0.35f || IsExcludedWallProp(h.collider))
                 return false;
 
             Vector3 hFlatNorm = new Vector3(h.normal.x, 0f, h.normal.z).normalized;
-            if (Vector3.Dot(hFlatNorm, flatNormal) < 0.88f)
+            // Generous 60-deg tolerance handles curved turrets, bay windows, beveled bricks & modular wall joints!
+            if (Vector3.Dot(hFlatNorm, flatNormal) < 0.50f)
                 return false;
 
-            // Ensure the surface is actually coplanar (rejects cylindrical poles, lamp posts, and rounded pillars)
             float planeDist = Mathf.Abs(Vector3.Dot(h.point - basePoint, flatNormal));
-            return planeDist < 0.22f;
+            return planeDist < 0.65f;
+        }
+
+        private bool HasHorizontalWallSpan(Vector3 basePoint, Vector3 flatNormal, Vector3 tangent)
+        {
+            // Requires at least ~0.85m-0.90m of horizontal wall span across modular or single meshes:
+            // Rejects thin streetlights/poles (<= 0.65m wide) while accepting ALL buildings & modular walls!
+            bool plusNear = ProbeWallContinuityAt(basePoint, flatNormal, tangent, 0.45f);
+            bool minusNear = ProbeWallContinuityAt(basePoint, flatNormal, tangent, -0.45f);
+            if (plusNear && minusNear) return true;
+            if (plusNear && ProbeWallContinuityAt(basePoint, flatNormal, tangent, 0.88f)) return true;
+            if (minusNear && ProbeWallContinuityAt(basePoint, flatNormal, tangent, -0.88f)) return true;
+            return false;
         }
 
         private bool IsValidRunnableWall(RaycastHit hit)
         {
-            if (hit.collider == null || Mathf.Abs(hit.normal.y) >= 0.25f)
+            if (hit.collider == null || Mathf.Abs(hit.normal.y) >= 0.35f)
                 return false;
             if (IsExcludedWallProp(hit.collider))
                 return false;
@@ -865,32 +891,23 @@ namespace WitchCourier
             if (flatNorm.sqrMagnitude < 0.01f)
                 return false;
 
-            // Reject short props or narrow poles/columns by collider bounds
-            Bounds b = hit.collider.bounds;
-            if (b.size.y < 1.65f)
-                return false;
-
             Vector3 tangent = Vector3.Cross(flatNorm, Vector3.up).normalized;
-            float tangentBoundsSpan = Mathf.Abs(tangent.x) * b.size.x + Mathf.Abs(tangent.z) * b.size.z;
-            if (tangentBoundsSpan < 1.35f)
-                return false;
 
-            // Geometric flat-wall span check: require at least ~1.20m of continuous coplanar wall horizontally
-            // (100% rejects streetlights, thin poles, tree trunks, narrow pillars even inside merged colliders!)
+            // Check horizontal continuity at waist height OR upper-chest height
+            // (so recessed ground-floor shop doorways/windows or stacked modular tiles never break wall-running!)
             Vector3 midPoint = new Vector3(hit.point.x, transform.position.y + 1.05f, hit.point.z);
-            bool plusNear = ProbeFlatWallOffset(midPoint, flatNorm, tangent, 0.62f);
-            bool minusNear = ProbeFlatWallOffset(midPoint, flatNorm, tangent, -0.62f);
-            if (plusNear && minusNear) return true;
-            if (plusNear && ProbeFlatWallOffset(midPoint, flatNorm, tangent, 1.20f)) return true;
-            if (minusNear && ProbeFlatWallOffset(midPoint, flatNorm, tangent, -1.20f)) return true;
-            return false;
+            if (HasHorizontalWallSpan(midPoint, flatNorm, tangent))
+                return true;
+
+            Vector3 upperPoint = new Vector3(hit.point.x, transform.position.y + 1.65f, hit.point.z);
+            return HasHorizontalWallSpan(upperPoint, flatNorm, tangent);
         }
 
         private bool TryProbeMarioFrontWall(out Vector3 normal)
         {
             normal = Vector3.zero;
             Vector3 origin = transform.position + Vector3.up * 0.95f;
-            if (Physics.Raycast(origin, transform.forward, out RaycastHit hit, 0.82f, solidWorldMask, QueryTriggerInteraction.Ignore)
+            if (Physics.Raycast(origin, transform.forward, out RaycastHit hit, 0.95f, solidWorldMask, QueryTriggerInteraction.Ignore)
                 && IsValidRunnableWall(hit))
             {
                 normal = new Vector3(hit.normal.x, 0f, hit.normal.z).normalized;
@@ -902,35 +919,46 @@ namespace WitchCourier
         private bool TryProbeWallSide(Vector3 probeDir, out RaycastHit bestHit)
         {
             bestHit = default;
-            Vector3 lowOrigin = transform.position + Vector3.up * 0.85f;
-            Vector3 highOrigin = transform.position + Vector3.up * 1.42f;
-            float reach = IsWallRunning ? 1.05f : 0.88f;
+            float reach = IsWallRunning ? 1.32f : 1.15f;
 
-            if (!Physics.Raycast(lowOrigin, probeDir, out RaycastHit hit1, reach, solidWorldMask, QueryTriggerInteraction.Ignore))
-                return false;
-            if (!IsValidRunnableWall(hit1))
-                return false;
-            if (!Physics.Raycast(highOrigin, probeDir, out RaycastHit hit2, reach + 0.12f, solidWorldMask, QueryTriggerInteraction.Ignore))
-                return false;
-            if (Mathf.Abs(hit2.normal.y) >= 0.25f || IsExcludedWallProp(hit2.collider))
-                return false;
+            // Sample 3 vertical heights (0.65m, 1.10m, 1.55m):
+            // Requiring any 2 of 3 handles ground-floor shop awnings, cornices, doorways & modular stacked blocks!
+            bool hasLow = Physics.Raycast(transform.position + Vector3.up * 0.65f, probeDir, out RaycastHit hitLow, reach, solidWorldMask, QueryTriggerInteraction.Ignore)
+                          && Mathf.Abs(hitLow.normal.y) < 0.35f && !IsExcludedWallProp(hitLow.collider);
+            bool hasMid = Physics.Raycast(transform.position + Vector3.up * 1.10f, probeDir, out RaycastHit hitMid, reach + 0.25f, solidWorldMask, QueryTriggerInteraction.Ignore)
+                          && Mathf.Abs(hitMid.normal.y) < 0.35f && !IsExcludedWallProp(hitMid.collider);
+            bool hasHigh = Physics.Raycast(transform.position + Vector3.up * 1.55f, probeDir, out RaycastHit hitHigh, reach + 0.35f, solidWorldMask, QueryTriggerInteraction.Ignore)
+                           && Mathf.Abs(hitHigh.normal.y) < 0.35f && !IsExcludedWallProp(hitHigh.collider);
 
-            Vector3 n1 = new Vector3(hit1.normal.x, 0f, hit1.normal.z).normalized;
-            Vector3 n2 = new Vector3(hit2.normal.x, 0f, hit2.normal.z).normalized;
-            if (Vector3.Dot(n1, n2) < 0.85f)
+            int hitCount = (hasLow ? 1 : 0) + (hasMid ? 1 : 0) + (hasHigh ? 1 : 0);
+            if (hitCount < 2)
                 return false;
 
-            bestHit = hit1;
-            return true;
+            if (hasMid && IsValidRunnableWall(hitMid))
+            {
+                bestHit = hitMid;
+                return true;
+            }
+            if (hasLow && IsValidRunnableWall(hitLow))
+            {
+                bestHit = hitLow;
+                return true;
+            }
+            if (hasHigh && IsValidRunnableWall(hitHigh))
+            {
+                bestHit = hitHigh;
+                return true;
+            }
+            return false;
         }
 
         private void DetectWallRun(Vector3 wishDir)
         {
-            // Check BOTH pure side AND 35-deg forward-angled side rays so jumping obliquely onto ANY wall latches smoothly!
+            // Check pure side + forward-angled side rays so jumping obliquely onto ANY building wall latches effortlessly!
             Vector3 rSide = transform.right;
-            Vector3 rDiag = (transform.right + transform.forward * 0.65f).normalized;
+            Vector3 rDiag = (transform.right + transform.forward * 0.80f).normalized;
             Vector3 lSide = -transform.right;
-            Vector3 lDiag = (-transform.right + transform.forward * 0.65f).normalized;
+            Vector3 lDiag = (-transform.right + transform.forward * 0.80f).normalized;
 
             bool hitR = TryProbeWallSide(rSide, out RaycastHit rHit) || TryProbeWallSide(rDiag, out rHit);
             bool hitL = TryProbeWallSide(lSide, out RaycastHit lHit) || TryProbeWallSide(lDiag, out lHit);
