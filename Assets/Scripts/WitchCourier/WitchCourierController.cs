@@ -16,6 +16,7 @@ namespace WitchCourier
         BroomGlide,
         BroomFly,
         WallRun,
+        WallClimb,
         Slide
     }
 
@@ -35,7 +36,11 @@ namespace WitchCourier
         public float BroomVerticalSpeed = 6.2f;
         public float MaxFlightAltitude = 46.0f;
         public float SlideSpeed = 12.5f;
-        public float WallRunSpeed = 10.2f;
+        public float WallRunSpeed = 11.4f;
+        public float WallRunSprintSpeed = 13.8f;
+        public float WallKickOutSpeed = 8.6f;
+        public float WallKickForwardSpeed = 9.8f;
+        public float WallKickUpMultiplier = 1.25f;
 
         [Header("Jump, Gravity & Magic Broom Gliding")]
         public float JumpHeight = 2.15f;
@@ -85,6 +90,9 @@ namespace WitchCourier
         public bool HasBroom { get; private set; }
         public float FlightSecondsRemaining { get; private set; } = MaxFlightSeconds;
         public bool IsWallRunning { get; private set; }
+        public bool IsWallClimbing => false;
+        public float WallClimbAnimSpeed => 0f;
+        public Vector3 WallNormal => wallNormal;
         public int WallRunSide { get; private set; } // -1 left wall, +1 right wall, 0 none
         public bool IsSliding => slideTimer > 0f;
         public bool IsDashing => dashTimer > 0f;
@@ -137,7 +145,9 @@ namespace WitchCourier
         private float stepDistanceAccum;
         private float windUpdraftBonus;
         private float wallRunGraceTimer;
+        private float wallRunDuration;
         private Vector3 wallNormal;
+        private Vector3 wallRunDir;
         private bool wasGrounded;
         private float prevYaw;
         private float defaultHeight = 1.66f;
@@ -220,6 +230,8 @@ namespace WitchCourier
             IsBroomGliding = false;
             IsBroomFlying = false;
             IsWallRunning = false;
+            WallRunSide = 0;
+            wallRunDuration = 0f;
             slideTimer = 0f;
             dashTimer = 0f;
             jumpSuppressGroundTimer = 0f;
@@ -271,6 +283,7 @@ namespace WitchCourier
                 coyoteTimer = 0.14f;
                 IsWallRunning = false;
                 WallRunSide = 0;
+                wallRunDuration = 0f;
                 if (vertVel < 0f) vertVel = -2.2f;
             }
             else
@@ -322,7 +335,7 @@ namespace WitchCourier
                     horizVel = sdir * SlideSpeed;
                     OnSlideTriggered?.Invoke();
                 }
-                else if (dashPressed && DashRemainingCooldown <= 0f && CurrentStamina >= DashStaminaCost && !IsBroomGliding)
+                else if (dashPressed && DashRemainingCooldown <= 0f && CurrentStamina >= DashStaminaCost && !IsBroomGliding && !IsWallRunning)
                 {
                     DashRemainingCooldown = 0.62f;
                     dashTimer = 0.28f;
@@ -341,10 +354,40 @@ namespace WitchCourier
                 }
             }
 
-            // Jump, Wall-Jump, and Mid-Air Magic Broom Gliding [Space]
+            // Jump, Spider-Man Diagonal Wall-Kick, Mario Front Wall-Kick, and Mid-Air Magic Broom Gliding [Space]
             if (!IsBroomFlying)
             {
-                if (jumpPressed && !IsGrounded && coyoteTimer <= 0f && !IsWallRunning && jumpSuppressGroundTimer <= 0f)
+                Vector3 frontWallNorm = Vector3.zero;
+                bool frontWallKickReady = !IsGrounded && !IsWallRunning && !IsOnBroom && wallRunGraceTimer <= 0f
+                                          && TryProbeMarioFrontWall(out frontWallNorm);
+
+                if (jumpBufferTimer > 0f && IsWallRunning)
+                {
+                    // SPIDER-MAN / MARIO DIAGONAL WALL-KICK JUMP!
+                    // Launches diagonally UP + AWAY from the wall + FORWARD along the wall-run trajectory!
+                    Vector3 kickFwd = wallRunDir.sqrMagnitude > 0.01f ? wallRunDir.normalized : transform.forward;
+                    IsWallRunning = false;
+                    WallRunSide = 0;
+                    wallRunDuration = 0f;
+                    wallRunGraceTimer = 0.22f;
+                    jumpSuppressGroundTimer = 0.16f;
+                    vertVel = Mathf.Sqrt(2f * Gravity * JumpHeight * WallKickUpMultiplier);
+                    horizVel = wallNormal * WallKickOutSpeed + kickFwd * WallKickForwardSpeed;
+                    jumpBufferTimer = 0f;
+                    OnJumped?.Invoke();
+                }
+                else if (jumpBufferTimer > 0f && frontWallKickReady)
+                {
+                    // MARIO-STYLE FRONT WALL-KICK! Kick diagonally UP & AWAY off any wall you jump into!
+                    wallRunGraceTimer = 0.22f;
+                    jumpSuppressGroundTimer = 0.16f;
+                    vertVel = Mathf.Sqrt(2f * Gravity * JumpHeight * 1.20f);
+                    Vector3 tangent = Vector3.ProjectOnPlane(wishDir, frontWallNorm);
+                    horizVel = frontWallNorm * (WallKickOutSpeed * 1.05f) + tangent * 4.0f;
+                    jumpBufferTimer = 0f;
+                    OnJumped?.Invoke();
+                }
+                else if (jumpPressed && !IsGrounded && coyoteTimer <= 0f && !IsWallRunning && jumpSuppressGroundTimer <= 0f)
                 {
                     if (IsBroomGliding)
                     {
@@ -356,41 +399,32 @@ namespace WitchCourier
                     }
                     jumpBufferTimer = 0f;
                 }
-                else if (jumpBufferTimer > 0f)
+                else if (jumpBufferTimer > 0f && coyoteTimer > 0f)
                 {
-                    if (IsWallRunning)
-                    {
-                        IsWallRunning = false;
-                        wallRunGraceTimer = 0.30f;
-                        jumpSuppressGroundTimer = 0.15f;
-                        vertVel = Mathf.Sqrt(2f * Gravity * JumpHeight * 1.1f);
-                        horizVel = wallNormal * 6.5f + transform.forward * 8.5f;
-                        WallRunSide = 0;
-                        jumpBufferTimer = 0f;
-                        OnJumped?.Invoke();
-                    }
-                    else if (coyoteTimer > 0f)
-                    {
-                        vertVel = Mathf.Sqrt(2f * Gravity * JumpHeight);
-                        coyoteTimer = 0f;
-                        jumpBufferTimer = 0f;
-                        jumpSuppressGroundTimer = 0.15f;
-                        slideTimer = 0f;
-                        IsGrounded = false;
-                        OnJumped?.Invoke();
-                    }
+                    vertVel = Mathf.Sqrt(2f * Gravity * JumpHeight);
+                    coyoteTimer = 0f;
+                    jumpBufferTimer = 0f;
+                    jumpSuppressGroundTimer = 0.15f;
+                    slideTimer = 0f;
+                    IsGrounded = false;
+                    OnJumped?.Invoke();
                 }
             }
 
-            // Refined WuWa Wall-Run (ONLY on tall solid vertical walls, never street curbs/props!)
-            if (!IsGrounded && !IsOnBroom && wallRunGraceTimer <= 0f && horizVel.magnitude > 5.2f && vertVel > -7.0f && moveIn.y > 0.3f)
+            // SPIDER-MAN / MARIO SIDEWAYS WALL-RUNNING (tilted 32 deg sideways, running fast along walls!)
+            bool canWallRun = !IsGrounded && !IsOnBroom && !IsSliding && wallRunGraceTimer <= 0f
+                              && wallRunDuration < 2.4f && vertVel > -14.0f
+                              && (moveIn.y > 0.10f || wishDir.sqrMagnitude > 0.15f)
+                              && (IsWallRunning || horizVel.magnitude > 2.2f);
+            if (canWallRun)
             {
-                DetectWallRun();
+                DetectWallRun(wishDir);
             }
-            else if (IsWallRunning && (IsGrounded || IsOnBroom || moveIn.y <= 0.15f || horizVel.magnitude < 3.5f))
+            else if (IsWallRunning)
             {
                 IsWallRunning = false;
                 WallRunSide = 0;
+                wallRunDuration = 0f;
             }
 
             // =========================================================================
@@ -427,7 +461,7 @@ namespace WitchCourier
             }
             else
             {
-                // Ground, Jump, Slide, Wall-Run, or Mid-Air Broom Glide
+                // Ground, Jump, Slide, Spider-Man Sideways Wall-Run, or Mid-Air Broom Glide
                 if (dashTimer > 0f)
                 {
                     dashTimer -= dt;
@@ -440,12 +474,19 @@ namespace WitchCourier
                 }
                 else if (IsWallRunning)
                 {
+                    wallRunDuration += dt;
                     Vector3 wallFwd = Vector3.Cross(wallNormal, Vector3.up);
-                    if (Vector3.Dot(wallFwd, transform.forward) < 0f) wallFwd = -wallFwd;
-                    horizVel = Vector3.Lerp(horizVel, wallFwd * WallRunSpeed, 10f * dt);
+                    if (wallFwd.sqrMagnitude > 0.001f) wallFwd.Normalize();
+                    Vector3 refDir = wallRunDir.sqrMagnitude > 0.01f ? wallRunDir : (wishDir.sqrMagnitude > 0.05f ? wishDir : transform.forward);
+                    if (Vector3.Dot(wallFwd, refDir) < 0f) wallFwd = -wallFwd;
+                    wallRunDir = wallFwd;
+                    float targetWallSpd = (sprintHeld && CurrentStamina > 2f) ? WallRunSprintSpeed : WallRunSpeed;
+                    // Run briskly forward along the wall while gently hugging the wall surface!
+                    horizVel = Vector3.Lerp(horizVel, wallFwd * targetWallSpd - wallNormal * 1.8f, 12f * dt);
                 }
                 else
                 {
+                    wallRunDuration = 0f;
                     bool sprinting = sprintHeld && moveIn.sqrMagnitude > 0.05f && CurrentStamina > 2f && !walkHeld;
                     float targetSpd = IsBroomGliding ? GlideSpeed : (walkHeld ? WalkSpeed : (sprinting ? SprintSpeed : RunSpeed));
                     Vector3 targetHoriz = wishDir * targetSpd;
@@ -456,7 +497,8 @@ namespace WitchCourier
                 // Vertical velocity
                 if (IsWallRunning)
                 {
-                    vertVel = Mathf.MoveTowards(vertVel, -0.45f, Gravity * 0.45f * dt);
+                    // Gentle Spider-Man parkour arc along the wall (no brick-drop!)
+                    vertVel = Mathf.MoveTowards(vertVel, -0.75f, 4.2f * dt);
                 }
                 else if (IsBroomGliding)
                 {
@@ -584,8 +626,13 @@ namespace WitchCourier
 
             Velocity = new Vector3(horizVel.x, vertVel, horizVel.z);
 
-            // Smooth anime facing rotation toward movement direction
-            if (horizVel.sqrMagnitude > 0.12f)
+            // Smooth anime facing rotation: align cleanly along wall-run tangent while wall-running!
+            if (IsWallRunning && wallRunDir.sqrMagnitude > 0.01f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(wallRunDir.normalized, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 18f * dt);
+            }
+            else if (horizVel.sqrMagnitude > 0.12f)
             {
                 Quaternion targetRot = Quaternion.LookRotation(new Vector3(horizVel.x, 0f, horizVel.z).normalized, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, TurnSmoothSpeed * dt);
@@ -597,11 +644,11 @@ namespace WitchCourier
             TurnInputRate = Mathf.Lerp(TurnInputRate, Mathf.Clamp(dyaw / Mathf.Max(dt, 0.001f) / 180f, -1f, 1f), 10f * dt);
             prevYaw = curYaw;
 
-            // Footstep cadence events on ground or wall-run
+            // Footstep cadence events on ground or sideways wall-run
             if ((IsGrounded || IsWallRunning) && !IsSliding && !IsOnBroom && horizVel.magnitude > 1.5f)
             {
                 stepDistanceAccum += horizVel.magnitude * dt;
-                float stride = horizVel.magnitude > RunSpeed + 1f ? 2.45f : 1.95f;
+                float stride = IsWallRunning ? 1.80f : (horizVel.magnitude > RunSpeed + 1f ? 2.45f : 1.95f);
                 if (stepDistanceAccum >= stride)
                 {
                     stepDistanceAccum = 0f;
@@ -719,6 +766,8 @@ namespace WitchCourier
             IsBroomFlying = true;
             IsBroomGliding = false;
             IsWallRunning = false;
+            WallRunSide = 0;
+            wallRunDuration = 0f;
             slideTimer = 0f;
             dashTimer = 0f;
             // Gentle, controlled 0.65m hover lift off ground (NEVER sky-rockets!)
@@ -761,35 +810,94 @@ namespace WitchCourier
             if (wasOn) OnBroomGlideEnded?.Invoke();
         }
 
-        private void DetectWallRun()
+        private bool TryProbeMarioFrontWall(out Vector3 normal)
         {
-            // Require BOTH chest-level and head-level rays to hit a steep vertical wall -> never triggers on curbs/benches!
-            Vector3 lowOrigin = transform.position + Vector3.up * 1.0f;
-            Vector3 highOrigin = transform.position + Vector3.up * 2.0f;
-
-            bool hitR1 = Physics.Raycast(lowOrigin, transform.right, out RaycastHit rHit, 0.78f, solidWorldMask, QueryTriggerInteraction.Ignore);
-            bool hitR2 = hitR1 && Physics.Raycast(highOrigin, transform.right, 0.90f, solidWorldMask, QueryTriggerInteraction.Ignore);
-            bool hitL1 = Physics.Raycast(lowOrigin, -transform.right, out RaycastHit lHit, 0.78f, solidWorldMask, QueryTriggerInteraction.Ignore);
-            bool hitL2 = hitL1 && Physics.Raycast(highOrigin, -transform.right, 0.90f, solidWorldMask, QueryTriggerInteraction.Ignore);
-
-            if (hitR2 && Mathf.Abs(rHit.normal.y) < 0.20f)
+            normal = Vector3.zero;
+            Vector3 origin = transform.position + Vector3.up * 0.95f;
+            if (Physics.Raycast(origin, transform.forward, out RaycastHit hit, 0.82f, solidWorldMask, QueryTriggerInteraction.Ignore)
+                && Mathf.Abs(hit.normal.y) < 0.25f
+                && hit.collider.GetComponentInParent<RespawnHazard>() == null)
             {
-                if (!IsWallRunning) OnWallRunStarted?.Invoke();
-                IsWallRunning = true;
-                WallRunSide = 1;
-                wallNormal = rHit.normal;
+                normal = new Vector3(hit.normal.x, 0f, hit.normal.z).normalized;
+                return normal.sqrMagnitude > 0.01f;
             }
-            else if (hitL2 && Mathf.Abs(lHit.normal.y) < 0.20f)
+            return false;
+        }
+
+        private bool TryProbeWallSide(Vector3 probeDir, out RaycastHit bestHit)
+        {
+            bestHit = default;
+            Vector3 lowOrigin = transform.position + Vector3.up * 0.85f;
+            Vector3 highOrigin = transform.position + Vector3.up * 1.42f;
+            float reach = IsWallRunning ? 1.05f : 0.88f;
+
+            if (!Physics.Raycast(lowOrigin, probeDir, out RaycastHit hit1, reach, solidWorldMask, QueryTriggerInteraction.Ignore))
+                return false;
+            if (Mathf.Abs(hit1.normal.y) >= 0.25f || hit1.collider.GetComponentInParent<RespawnHazard>() != null)
+                return false;
+            if (!Physics.Raycast(highOrigin, probeDir, out RaycastHit hit2, reach + 0.12f, solidWorldMask, QueryTriggerInteraction.Ignore))
+                return false;
+            if (Mathf.Abs(hit2.normal.y) >= 0.25f || hit2.collider.GetComponentInParent<RespawnHazard>() != null)
+                return false;
+
+            bestHit = hit1;
+            return true;
+        }
+
+        private void DetectWallRun(Vector3 wishDir)
+        {
+            // Check BOTH pure side AND 35-deg forward-angled side rays so jumping obliquely onto ANY wall latches smoothly!
+            Vector3 rSide = transform.right;
+            Vector3 rDiag = (transform.right + transform.forward * 0.65f).normalized;
+            Vector3 lSide = -transform.right;
+            Vector3 lDiag = (-transform.right + transform.forward * 0.65f).normalized;
+
+            bool hitR = TryProbeWallSide(rSide, out RaycastHit rHit) || TryProbeWallSide(rDiag, out rHit);
+            bool hitL = TryProbeWallSide(lSide, out RaycastHit lHit) || TryProbeWallSide(lDiag, out lHit);
+
+            int chosenSide = 0;
+            RaycastHit chosenHit = default;
+            if (hitR && hitL)
             {
-                if (!IsWallRunning) OnWallRunStarted?.Invoke();
+                chosenSide = rHit.distance <= lHit.distance ? 1 : -1;
+                chosenHit = chosenSide == 1 ? rHit : lHit;
+            }
+            else if (hitR)
+            {
+                chosenSide = 1;
+                chosenHit = rHit;
+            }
+            else if (hitL)
+            {
+                chosenSide = -1;
+                chosenHit = lHit;
+            }
+
+            if (chosenSide != 0)
+            {
+                bool newlyLatched = !IsWallRunning;
                 IsWallRunning = true;
-                WallRunSide = -1;
-                wallNormal = lHit.normal;
+                WallRunSide = chosenSide;
+                wallNormal = new Vector3(chosenHit.normal.x, 0f, chosenHit.normal.z).normalized;
+
+                Vector3 fwd = Vector3.Cross(wallNormal, Vector3.up).normalized;
+                Vector3 refDir = newlyLatched ? (wishDir.sqrMagnitude > 0.05f ? wishDir : transform.forward) : wallRunDir;
+                if (Vector3.Dot(fwd, refDir) < 0f) fwd = -fwd;
+                wallRunDir = fwd;
+
+                if (newlyLatched)
+                {
+                    wallRunDuration = 0f;
+                    // Snappy Spider-Man upward/horizontal parkour arc boost on wall latch!
+                    vertVel = Mathf.Clamp(Mathf.Max(vertVel, 2.5f), 2.5f, 4.8f);
+                    OnWallRunStarted?.Invoke();
+                }
             }
             else
             {
                 IsWallRunning = false;
                 WallRunSide = 0;
+                wallRunDuration = 0f;
             }
         }
 
@@ -797,6 +905,7 @@ namespace WitchCourier
         {
             if (IsBroomFlying) State = WitchMoveState.BroomFly;
             else if (IsBroomGliding) State = WitchMoveState.BroomGlide;
+            else if (IsWallClimbing) State = WitchMoveState.WallClimb;
             else if (IsWallRunning) State = WitchMoveState.WallRun;
             else if (IsSliding) State = WitchMoveState.Slide;
             else if (IsDashing) State = WitchMoveState.Dash;

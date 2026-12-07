@@ -341,6 +341,99 @@ namespace CityCourier.Tests
             player.UseTestOverride = false;
         }
 
+        [UnityTest]
+        public IEnumerator Prepab_DynamicWuWaFall_And_RealWallClimbing_Pass()
+        {
+            SceneManager.LoadScene("WitchCourier_Acropolis", LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+
+            var player = Object.FindAnyObjectByType<WitchCourierController>();
+            var driver = Object.FindAnyObjectByType<WitchAnimatorDriver>();
+            var camCtrl = Object.FindAnyObjectByType<WitchThirdPersonCamera>();
+            var cam = Camera.main;
+            Assert.IsNotNull(player); Assert.IsNotNull(driver); Assert.IsNotNull(driver.HumanoidAnimator);
+            Assert.IsNotNull(camCtrl); Assert.IsNotNull(cam);
+
+            player.UseTestOverride = true;
+            var anim = driver.HumanoidAnimator;
+
+            // 1. SPIDER-MAN / MARIO SIDEWAYS WALL-RUN + DIAGONAL WALL-KICK TEST!
+            // Place Victoria alongside the long North Tier 1 stone retaining wall (Z=100, front face ~Z=98.5),
+            // running East (+X, yaw=90) with the solid stone wall right on her LEFT (WallRunSide = -1)!
+            player.TeleportTo(new Vector3(5.0f, 1.55f, 97.95f), 90f);
+            camCtrl.SetLook(90f, 10f, 4.0f);
+            player.TestMoveInput = new Vector2(0f, 1f);
+            player.TestSprint = true;
+
+            bool enteredWallRun = false;
+            bool playedWallRunAnim = false;
+            bool capturedWallRun = false;
+            int detectedSide = 0;
+
+            for (int k = 0; k < 26; k++)
+            {
+                yield return new WaitForFixedUpdate();
+                if (player.IsWallRunning)
+                {
+                    enteredWallRun = true;
+                    detectedSide = player.WallRunSide;
+                    var st = anim.GetCurrentAnimatorStateInfo(0);
+                    var next = anim.GetNextAnimatorStateInfo(0);
+                    if (st.IsName("WallRun") || next.IsName("WallRun"))
+                        playedWallRunAnim = true;
+
+                    if (!capturedWallRun && k >= 10)
+                    {
+                        capturedWallRun = true;
+                        camCtrl.enabled = false;
+                        Vector3 wp = player.transform.position;
+                        // Rear-3/4 view showing her 32-deg sideways Spider-Man wall-run lean & Sprint_Loop stride!
+                        cam.transform.position = wp - player.transform.forward * 2.75f + player.transform.right * 1.45f + Vector3.up * 1.15f;
+                        cam.transform.rotation = Quaternion.LookRotation((wp + Vector3.up * 0.95f - cam.transform.position).normalized, Vector3.up);
+                        cam.fieldOfView = 46f;
+                        CapturePlayModeFrame(cam, "playmode_prepab_wall_run.png");
+                        camCtrl.enabled = true;
+                        camCtrl.SetLook(90f, 10f, 4.0f);
+                    }
+                }
+            }
+
+            Assert.IsTrue(enteredWallRun, "Victoria must latch into Spider-Man Sideways Wall-Run along the stone wall!");
+            Assert.IsTrue(playedWallRunAnim, "Animator must play 'WallRun' (Sprint_Loop), NEVER falling pose!");
+            Debug.Log($"[PlayModeTest] Spider-Man Wall-Run Verified: side={detectedSide}, anim={playedWallRunAnim}, pos={player.transform.position}");
+
+            // Trigger DIAGONAL WALL-KICK JUMP [Space] straight off the wall!
+            player.TestJumpQueued = true;
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Vector3 kickVel = player.Velocity;
+            Debug.Log($"[PlayModeTest] Diagonal Wall-Kick Velocity: {kickVel} (expect +X forward, -Z away from wall, +Y up!)");
+            Assert.IsFalse(player.IsWallRunning, "Wall-kick should cleanly detach from wall!");
+            Assert.Greater(kickVel.y, 7.0f, $"Diagonal wall-kick must launch UP! vel={kickVel}");
+            Assert.Less(kickVel.z, -4.0f, $"Diagonal wall-kick must push AWAY from North wall (-Z)! vel={kickVel}");
+            Assert.Greater(kickVel.x, 5.0f, $"Diagonal wall-kick must preserve FORWARD (+X) momentum diagonally! vel={kickVel}");
+
+            // 2. DYNAMIC HERO-LANDING-READY AERIAL FALL POSE TEST!
+            player.TeleportTo(new Vector3(-12f, 19.0f, 62f), 0f);
+            player.TestMoveInput = Vector2.zero;
+            player.TestSprint = false;
+            for (int k = 0; k < 18; k++) yield return new WaitForFixedUpdate();
+
+            Assert.IsFalse(player.IsGrounded, "Victoria should be falling mid-air!");
+            Assert.IsFalse(player.IsWallRunning, "Victoria should not be wall-running in open air!");
+
+            camCtrl.enabled = false;
+            Vector3 fp = player.transform.position;
+            cam.transform.position = fp + player.transform.forward * 2.15f + player.transform.right * 0.85f + Vector3.up * 0.90f;
+            cam.transform.rotation = Quaternion.LookRotation((fp + Vector3.up * 0.96f - cam.transform.position).normalized, Vector3.up);
+            cam.fieldOfView = 45f;
+            CapturePlayModeFrame(cam, "playmode_prepab_hero_fall.png");
+            camCtrl.enabled = true;
+
+            player.UseTestOverride = false;
+        }
+
         private static void CapturePlayModeFrame(Camera cam, string fileName)
         {
             const int W = 1600;

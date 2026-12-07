@@ -39,6 +39,9 @@ namespace WitchCourier
         private static readonly int HashVertVel = Animator.StringToHash("VerticalVel");
         private static readonly int HashOnBroom = Animator.StringToHash("OnBroom");
         private static readonly int HashSliding = Animator.StringToHash("Sliding");
+        private static readonly int HashWallClimbing = Animator.StringToHash("WallClimbing");
+        private static readonly int HashWallClimbSpeed = Animator.StringToHash("WallClimbSpeed");
+        private static readonly int HashWallRunning = Animator.StringToHash("WallRunning");
         private static readonly int HashDash = Animator.StringToHash("Dash");
         private static readonly int HashGale = Animator.StringToHash("Gale");
 
@@ -149,20 +152,36 @@ namespace WitchCourier
                 HumanoidAnimator.SetFloat(HashVertVel, Controller.VerticalSpeed);
                 HumanoidAnimator.SetBool(HashOnBroom, onBroom);
                 HumanoidAnimator.SetBool(HashSliding, Controller.IsSliding);
+                HumanoidAnimator.SetBool(HashWallClimbing, Controller.IsWallClimbing);
+                HumanoidAnimator.SetFloat(HashWallClimbSpeed, Controller.WallClimbAnimSpeed);
+                HumanoidAnimator.SetBool(HashWallRunning, Controller.IsWallRunning);
             }
 
-            // Keep visual root cleanly planted at exact Y = 0 on ground; subtle +/-3cm hover breath when airborne on broom,
-            // plus crisp aerodynamic forward lean burst during Genshin/WuWa "슈욱!" Arcane Dash!
+            // Keep visual root cleanly planted at exact Y = 0 on ground; subtle hover breath on broom,
+            // crisp wall-hugging tilt during WallClimb, and dynamic WuWa aerial sway during free-fall!
             if (Controller.VisualRoot != null)
             {
+                bool isFreeFall = !Controller.IsGrounded && !onBroom && !Controller.IsWallRunning && !Controller.IsDashing;
                 float broomHoverY = onBroom ? (0.08f + 0.03f * Mathf.Sin(hoverTime * 3.4f)) : 0f;
                 float broomBankZ = -Controller.TurnInputRate * (onBroom ? 16f : (Controller.IsWallRunning ? 0f : 4.5f));
-                float wallRollZ = Controller.IsWallRunning ? -Controller.WallRunSide * 16f : 0f;
-                float dashLeanX = Controller.IsDashing && !onBroom ? 14f : 0f;
-                float broomPitchX = onBroom ? Mathf.Clamp(-Controller.VerticalSpeed * 2.0f + Controller.HorizontalSpeed * 0.45f, -15f, 16f) : dashLeanX;
+                // Iconic Spider-Man / Titanfall 32-degree sideways body lean away from the wall!
+                float wallRollZ = Controller.IsWallRunning ? Controller.WallRunSide * 32f : 0f;
+                float fallSwayZ = isFreeFall ? (2.5f * Mathf.Sin(hoverTime * 4.5f)) : 0f;
 
-                Vector3 targetLocalPos = new Vector3(0f, broomHoverY * broomBlend, 0f);
-                Quaternion targetLocalRot = Quaternion.Euler(onBroom ? broomPitchX * broomBlend : dashLeanX, 0f, broomBankZ + wallRollZ);
+                float pitchX = 0f;
+                if (onBroom)
+                    pitchX = Mathf.Clamp(-Controller.VerticalSpeed * 2.0f + Controller.HorizontalSpeed * 0.45f, -15f, 16f) * broomBlend;
+                else if (Controller.IsDashing)
+                    pitchX = 14f;
+                else if (Controller.IsWallRunning)
+                    pitchX = 11f;
+                else if (isFreeFall)
+                    pitchX = Mathf.Clamp(-Controller.VerticalSpeed * 0.65f, -4f, 12f);
+
+                // Shift VisualRoot slightly toward the wall during Spider-Man WallRun so her boots visually plant on the stone!
+                float wallHugX = Controller.IsWallRunning ? (Controller.WallRunSide * 0.16f) : 0f;
+                Vector3 targetLocalPos = new Vector3(wallHugX, broomHoverY * broomBlend, 0f);
+                Quaternion targetLocalRot = Quaternion.Euler(pitchX, 0f, broomBankZ + wallRollZ + fallSwayZ);
 
                 Controller.VisualRoot.localPosition = Vector3.Lerp(Controller.VisualRoot.localPosition, targetLocalPos, 1f - Mathf.Exp(-14f * dt));
                 Controller.VisualRoot.localRotation = Quaternion.Slerp(Controller.VisualRoot.localRotation, targetLocalRot, 1f - Mathf.Exp(-14f * dt));
@@ -215,34 +234,37 @@ namespace WitchCourier
 
             float windFwd = Mathf.Clamp(localVel.z * 2.2f, -12f, 26f) + 2.5f * Mathf.Sin(hoverTime * 2.1f);
             float windSide = Mathf.Clamp(-localVel.x * 2.4f - Controller.TurnInputRate * 14f, -18f, 18f);
-            float windVert = Mathf.Clamp(-localVel.y * 1.4f, -12f, 18f);
+            bool isFreeFalling = !Controller.IsGrounded && !Controller.IsOnBroom && !Controller.IsWallClimbing && !Controller.IsWallRunning && Controller.VerticalSpeed < -1.0f;
+            float fallBillow = isFreeFalling ? Mathf.Clamp01(-Controller.VerticalSpeed / 11f) : 0f;
+            float windVert = Mathf.Clamp(-localVel.y * (isFreeFalling ? 2.4f : 1.4f), -12f, isFreeFalling ? 34f : 18f);
 
             for (int i = 0; i < springNodes.Count; i++)
             {
                 var node = springNodes[i];
                 if (node.Bone == null) continue;
 
-                float phase = hoverTime * 3.2f + i * 0.65f;
+                float phase = hoverTime * (isFreeFalling ? 8.2f : 3.2f) + i * 0.65f;
                 float skirtDrapePitch = 0f;
                 if (node.IsSkirt && (broomBlend > 0.05f || !Controller.IsGrounded))
                 {
-                    // Gracefully drape baroque skirt downward over thighs during side-saddle broom flight AND cute free-fall!
-                    float airBlend = Mathf.Max(broomBlend, Controller.IsGrounded ? 0f : 0.75f);
+                    // Gracefully drape baroque skirt downward over thighs during side-saddle broom flight, wall-climb & WuWa free-fall!
+                    float airBlend = Mathf.Max(broomBlend, Controller.IsGrounded ? 0f : 0.80f);
                     skirtDrapePitch = (node.IsFrontSkirt ? -24f : -12f) * airBlend;
                 }
-                float windScale = (node.IsSkirt && (broomBlend > 0.1f || !Controller.IsGrounded)) ? (node.WindInfluence * 0.25f) : node.WindInfluence;
+                float windScale = (node.IsSkirt && (broomBlend > 0.1f || !Controller.IsGrounded)) ? (node.WindInfluence * 0.22f) : node.WindInfluence;
+                float hairUpLift = (!node.IsSkirt && isFreeFalling) ? (18f * fallBillow + 5.5f * Mathf.Sin(phase)) : 0f;
                 Vector3 targetEuler = new Vector3(
-                    skirtDrapePitch + (windFwd + windVert * 0.6f + 2.2f * Mathf.Sin(phase)) * windScale,
+                    skirtDrapePitch + hairUpLift + (windFwd + windVert * 0.65f + 2.4f * Mathf.Sin(phase)) * windScale,
                     0f,
-                    (windSide + 1.8f * Mathf.Cos(phase * 0.85f)) * windScale
+                    (windSide + (isFreeFalling ? 4.5f : 1.8f) * Mathf.Cos(phase * 0.85f)) * windScale
                 );
 
                 // Critically damped spring integration applied cleanly relative to RestLocalRot (never accumulates!)
                 Vector3 accel = (targetEuler - node.CurrentEuler) * node.Stiffness - node.AngularVel * node.Drag;
                 node.AngularVel += accel * dt;
                 node.CurrentEuler += node.AngularVel * dt;
-                node.CurrentEuler.x = Mathf.Clamp(node.CurrentEuler.x, -32f, node.IsSkirt ? 12f : 24f);
-                node.CurrentEuler.z = Mathf.Clamp(node.CurrentEuler.z, -16f, 16f);
+                node.CurrentEuler.x = Mathf.Clamp(node.CurrentEuler.x, -32f, node.IsSkirt ? 12f : 38f);
+                node.CurrentEuler.z = Mathf.Clamp(node.CurrentEuler.z, -22f, 22f);
 
                 node.Bone.localRotation = node.RestLocalRot * Quaternion.Euler(node.CurrentEuler);
             }

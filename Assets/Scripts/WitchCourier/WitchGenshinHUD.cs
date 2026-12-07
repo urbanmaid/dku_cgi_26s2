@@ -351,6 +351,7 @@ namespace WitchCourier
                 {
                     WitchMoveState.BroomFly => "MAGIC BROOM",
                     WitchMoveState.BroomGlide => "BROOM GLIDE",
+                    WitchMoveState.WallClimb => "WALL CLIMB",
                     WitchMoveState.WallRun => "WALL RUN",
                     WitchMoveState.Dash => "ARCANE DASH",
                     WitchMoveState.Sprint => "SPRINT",
@@ -359,7 +360,7 @@ namespace WitchCourier
                     WitchMoveState.Fall => "AIRBORNE",
                     _ => "EXPLORING"
                 };
-                Color badgeCol = (Player.IsOnBroom || Player.IsDashing || Player.IsWallRunning) ? ColArcaneCyan : ColChampagne;
+                Color badgeCol = (Player.IsOnBroom || Player.IsDashing || Player.IsWallRunning || Player.IsWallClimbing) ? ColArcaneCyan : ColChampagne;
                 stateBadgeText.text = st;
                 stateBadgeText.color = badgeCol;
                 if (stateAccentDot != null) stateAccentDot.color = badgeCol;
