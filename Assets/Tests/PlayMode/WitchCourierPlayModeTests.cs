@@ -414,7 +414,40 @@ namespace CityCourier.Tests
             Assert.Less(kickVel.z, -4.0f, $"Diagonal wall-kick must push AWAY from North wall (-Z)! vel={kickVel}");
             Assert.Greater(kickVel.x, 5.0f, $"Diagonal wall-kick must preserve FORWARD (+X) momentum diagonally! vel={kickVel}");
 
-            // 2. DYNAMIC HERO-LANDING-READY AERIAL FALL POSE TEST!
+            // 1B. STREETLIGHT / THIN-POLE REJECTION TEST (MUST NEVER WALL-RUN ON LAMP POSTS OR NARROW POLES!)
+            var testLamp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            testLamp.name = "PF_DP_VictorianLamp_Test";
+            testLamp.transform.position = new Vector3(-20f, 2.5f, 45f);
+            testLamp.transform.localScale = new Vector3(0.45f, 5.0f, 0.45f);
+
+            var testUnnamedPole = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            testUnnamedPole.name = "UnnamedThinStructure";
+            testUnnamedPole.transform.position = new Vector3(-25f, 2.5f, 45f);
+            testUnnamedPole.transform.localScale = new Vector3(0.55f, 5.0f, 0.55f);
+
+            // Jump/glide right next to the streetlight pole
+            player.TeleportTo(new Vector3(-20f, 2.2f, 44.3f), 90f);
+            camCtrl.SetLook(90f, 10f, 4.0f);
+            player.TestMoveInput = new Vector2(0f, 1f);
+            player.TestSprint = true;
+            for (int k = 0; k < 14; k++)
+            {
+                yield return new WaitForFixedUpdate();
+                Assert.IsFalse(player.IsWallRunning, "Victoria MUST NOT wall-run on a streetlight!");
+            }
+
+            // Jump/glide right next to the unnamed thin pole (geometric span filter check!)
+            player.TeleportTo(new Vector3(-25f, 2.2f, 44.2f), 90f);
+            for (int k = 0; k < 14; k++)
+            {
+                yield return new WaitForFixedUpdate();
+                Assert.IsFalse(player.IsWallRunning, "Victoria MUST NOT wall-run on thin poles/pillars!");
+            }
+            Object.Destroy(testLamp);
+            Object.Destroy(testUnnamedPole);
+            Debug.Log("[PlayModeTest] Streetlight & Thin-Pole Wall-Run Rejection Verified!");
+
+            // 2. CUTE GIRLISH UPPER-BODY + HERO LOWER-BODY AERIAL FALL POSE TEST!
             player.TeleportTo(new Vector3(-12f, 19.0f, 62f), 0f);
             player.TestMoveInput = Vector2.zero;
             player.TestSprint = false;

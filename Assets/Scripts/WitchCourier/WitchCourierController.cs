@@ -810,13 +810,88 @@ namespace WitchCourier
             if (wasOn) OnBroomGlideEnded?.Invoke();
         }
 
+        private static readonly string[] NonRunnableWallTokens =
+        {
+            "lamp", "lantern", "streetlamp", "tree", "trunk", "bollard", "bench",
+            "postbox", "shopsign", "sign_", "handcart", "stall", "broom_rack",
+            "fountain", "fence", "guardrail", "railing", "barricade", "thorn",
+            "rose", "guard", "watchman", "automaton", "chimney", "pipe", "pole"
+        };
+
+        private bool IsExcludedWallProp(Collider col)
+        {
+            if (col == null) return true;
+            if (col.GetComponentInParent<RespawnHazard>() != null) return true;
+
+            Transform cur = col.transform;
+            for (int depth = 0; depth < 4 && cur != null; depth++)
+            {
+                string n = cur.name.ToLowerInvariant();
+                for (int i = 0; i < NonRunnableWallTokens.Length; i++)
+                {
+                    if (n.Contains(NonRunnableWallTokens[i]))
+                        return true;
+                }
+                cur = cur.parent;
+            }
+            return false;
+        }
+
+        private bool ProbeFlatWallOffset(Vector3 basePoint, Vector3 flatNormal, Vector3 tangent, float tangentOffset)
+        {
+            Vector3 probeOrigin = basePoint + flatNormal * 0.45f + tangent * tangentOffset;
+            if (!Physics.Raycast(probeOrigin, -flatNormal, out RaycastHit h, 0.80f, solidWorldMask, QueryTriggerInteraction.Ignore))
+                return false;
+            if (Mathf.Abs(h.normal.y) >= 0.25f || IsExcludedWallProp(h.collider))
+                return false;
+
+            Vector3 hFlatNorm = new Vector3(h.normal.x, 0f, h.normal.z).normalized;
+            if (Vector3.Dot(hFlatNorm, flatNormal) < 0.88f)
+                return false;
+
+            // Ensure the surface is actually coplanar (rejects cylindrical poles, lamp posts, and rounded pillars)
+            float planeDist = Mathf.Abs(Vector3.Dot(h.point - basePoint, flatNormal));
+            return planeDist < 0.22f;
+        }
+
+        private bool IsValidRunnableWall(RaycastHit hit)
+        {
+            if (hit.collider == null || Mathf.Abs(hit.normal.y) >= 0.25f)
+                return false;
+            if (IsExcludedWallProp(hit.collider))
+                return false;
+
+            Vector3 flatNorm = new Vector3(hit.normal.x, 0f, hit.normal.z).normalized;
+            if (flatNorm.sqrMagnitude < 0.01f)
+                return false;
+
+            // Reject short props or narrow poles/columns by collider bounds
+            Bounds b = hit.collider.bounds;
+            if (b.size.y < 1.65f)
+                return false;
+
+            Vector3 tangent = Vector3.Cross(flatNorm, Vector3.up).normalized;
+            float tangentBoundsSpan = Mathf.Abs(tangent.x) * b.size.x + Mathf.Abs(tangent.z) * b.size.z;
+            if (tangentBoundsSpan < 1.35f)
+                return false;
+
+            // Geometric flat-wall span check: require at least ~1.20m of continuous coplanar wall horizontally
+            // (100% rejects streetlights, thin poles, tree trunks, narrow pillars even inside merged colliders!)
+            Vector3 midPoint = new Vector3(hit.point.x, transform.position.y + 1.05f, hit.point.z);
+            bool plusNear = ProbeFlatWallOffset(midPoint, flatNorm, tangent, 0.62f);
+            bool minusNear = ProbeFlatWallOffset(midPoint, flatNorm, tangent, -0.62f);
+            if (plusNear && minusNear) return true;
+            if (plusNear && ProbeFlatWallOffset(midPoint, flatNorm, tangent, 1.20f)) return true;
+            if (minusNear && ProbeFlatWallOffset(midPoint, flatNorm, tangent, -1.20f)) return true;
+            return false;
+        }
+
         private bool TryProbeMarioFrontWall(out Vector3 normal)
         {
             normal = Vector3.zero;
             Vector3 origin = transform.position + Vector3.up * 0.95f;
             if (Physics.Raycast(origin, transform.forward, out RaycastHit hit, 0.82f, solidWorldMask, QueryTriggerInteraction.Ignore)
-                && Mathf.Abs(hit.normal.y) < 0.25f
-                && hit.collider.GetComponentInParent<RespawnHazard>() == null)
+                && IsValidRunnableWall(hit))
             {
                 normal = new Vector3(hit.normal.x, 0f, hit.normal.z).normalized;
                 return normal.sqrMagnitude > 0.01f;
@@ -833,11 +908,16 @@ namespace WitchCourier
 
             if (!Physics.Raycast(lowOrigin, probeDir, out RaycastHit hit1, reach, solidWorldMask, QueryTriggerInteraction.Ignore))
                 return false;
-            if (Mathf.Abs(hit1.normal.y) >= 0.25f || hit1.collider.GetComponentInParent<RespawnHazard>() != null)
+            if (!IsValidRunnableWall(hit1))
                 return false;
             if (!Physics.Raycast(highOrigin, probeDir, out RaycastHit hit2, reach + 0.12f, solidWorldMask, QueryTriggerInteraction.Ignore))
                 return false;
-            if (Mathf.Abs(hit2.normal.y) >= 0.25f || hit2.collider.GetComponentInParent<RespawnHazard>() != null)
+            if (Mathf.Abs(hit2.normal.y) >= 0.25f || IsExcludedWallProp(hit2.collider))
+                return false;
+
+            Vector3 n1 = new Vector3(hit1.normal.x, 0f, hit1.normal.z).normalized;
+            Vector3 n2 = new Vector3(hit2.normal.x, 0f, hit2.normal.z).normalized;
+            if (Vector3.Dot(n1, n2) < 0.85f)
                 return false;
 
             bestHit = hit1;

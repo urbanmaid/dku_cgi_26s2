@@ -176,7 +176,7 @@ namespace WitchCourier
                 else if (Controller.IsWallRunning)
                     pitchX = 11f;
                 else if (isFreeFall)
-                    pitchX = Mathf.Clamp(-Controller.VerticalSpeed * 0.65f, -4f, 12f);
+                    pitchX = Mathf.Clamp(-Controller.VerticalSpeed * 0.32f, -2f, 6f);
 
                 // Shift VisualRoot slightly toward the wall during Spider-Man WallRun so her boots visually plant on the stone!
                 float wallHugX = Controller.IsWallRunning ? (Controller.WallRunSide * 0.16f) : 0f;
