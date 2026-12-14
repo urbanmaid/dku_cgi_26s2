@@ -1,5 +1,5 @@
 {
   "name": "CityCourier.PlayModeTests",
-  "references": ["CityCourier.Runtime", "WitchCourier.Runtime"],
+  "references": ["WitchCourier.Runtime"],
   "optionalUnityReferences": ["TestAssemblies"]
 }
